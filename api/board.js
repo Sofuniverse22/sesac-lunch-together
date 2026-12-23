@@ -1,11 +1,13 @@
 // GET  /api/board?room=sesac3          오늘의 점심 모임 현황
-// POST /api/board  {room, action, ...}  join | leave | price
+// POST /api/board  {room, action, ...}  join | leave | price | naver
 import { hgetall, hset, hdel, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
 
 const ROOM_RE = /^[a-z0-9-]{3,24}$/;
 const TWO_DAYS = 60 * 60 * 48;
 const NINETY_DAYS = 60 * 60 * 24 * 90;
+const ONE_YEAR = 60 * 60 * 24 * 365;
+const NAVER_KEY = 'lunch:naver'; // 가게별 네이버 플레이스 번호 (방과 상관없이 공유)
 
 // 한국 시간 기준 오늘 날짜 (YYYY-MM-DD)
 function todayKST() {
@@ -28,7 +30,12 @@ async function readBoard(room) {
   for (const [id, v] of Object.entries(rawPrices)) {
     try { const p = JSON.parse(v); prices[id] = { price: p.price, by: p.by, at: p.at }; } catch {}
   }
-  return { room, date, entries, prices, store: storeKind };
+  const rawNaver = await hgetall(NAVER_KEY);
+  const naver = {};
+  for (const [id, v] of Object.entries(rawNaver)) {
+    try { const n = JSON.parse(v); if (/^\d{5,12}$/.test(n.id)) naver[id] = { id: n.id, by: n.by }; } catch {}
+  }
+  return { room, date, entries, prices, naver, store: storeKind };
 }
 
 async function readJson(req) {
@@ -67,6 +74,11 @@ export default async function handler(req, res) {
       const name = cleanName(q.name) || '익명';
       if (!(price >= 1000 && price <= 100000)) return res.status(400).json({ error: '가격은 1,000원에서 100,000원 사이로 적어 주세요.' });
       await hset(`lunch:${room}:prices`, q.placeId, JSON.stringify({ price, by: name, at: Date.now() }), NINETY_DAYS);
+    } else if (q.action === 'naver') {
+      if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
+      const id = String(q.naverId || '');
+      if (!/^\d{5,12}$/.test(id)) return res.status(400).json({ error: '네이버 지도 가게 주소를 다시 확인해 주세요.' });
+      await hset(NAVER_KEY, q.placeId, JSON.stringify({ id, by: cleanName(q.name) || '익명', at: Date.now() }), ONE_YEAR);
     } else {
       return res.status(400).json({ error: '알 수 없는 요청이에요.' });
     }

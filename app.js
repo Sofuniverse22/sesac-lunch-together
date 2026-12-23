@@ -34,7 +34,7 @@ let firstVisit = false;
 if (!prefs.name) { prefs.name = randomName(); firstVisit = true; savePrefs(); }
 
 let places = [];
-let board = { entries: [], prices: {}, date: '' };
+let board = { entries: [], prices: {}, naver: {}, date: '' };
 let mode = 'server'; // server | preview
 let query = '';
 let dupName = false;
@@ -43,8 +43,8 @@ let serverOk = false; // 서버가 한 번이라도 답하면 미리보기로 �
 /* 미리보기: 서버가 없을 때 이 브라우저 안에서만 저장 */
 const todayKST = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const preview = {
-  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? d : { date, entries: {}, prices: (d && d.prices) || {} }; },
-  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, store: 'preview' }; },
+  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? { naver: {}, ...d } : { date, entries: {}, prices: (d && d.prices) || {}, naver: (d && d.naver) || {} }; },
+  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, naver: d.naver, store: 'preview' }; },
   async get() { return this.view(this.load()); },
   async post(b) {
     const d = this.load();
@@ -54,6 +54,7 @@ const preview = {
     }
     if (b.action === 'leave') delete d.entries[token];
     if (b.action === 'price') d.prices[b.placeId] = { price: Math.round(b.price), by: b.name || '익명', at: Date.now() };
+    if (b.action === 'naver') d.naver[b.placeId] = { id: b.naverId, by: b.name || '익명' };
     ls.set('lt-preview', d);
     return this.view(d);
   },
@@ -125,7 +126,18 @@ function priceTag(id) {
 const dot = '<span class="text-[#d1d6db]" aria-hidden="true">·</span>';
 // 네이버 지도 장소 검색어는 상호명만 사용. 네이버 지도가 지도 중심(내 위치)을 기준으로 근처 가게를 먼저 보여 줘요.
 const searchName = p => p.name;
-const naverUrl = p => 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
+const naverIdOf = id => board.naver?.[id]?.id || null;
+// 네이버 플레이스 번호가 연결된 가게는 그 가게 페이지로 바로, 아니면 상호명 검색
+const naverUrl = p => naverIdOf(p.id) ? `https://map.naver.com/p/entry/place/${naverIdOf(p.id)}` : 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
+// 붙여 넣은 네이버 지도 주소에서 가게 번호만 꺼냄 (주소 그대로는 저장하지 않음)
+function parseNaverId(text) {
+  const t = String(text || '').trim();
+  if (/^\d{5,12}$/.test(t)) return t;
+  let u; try { u = new URL(t); } catch { return null; }
+  if (!/(^|\.)naver\.com$/.test(u.hostname)) return null;
+  const m = (u.pathname + '/' + decodeURIComponent(u.search)).match(/\/(?:place|restaurant|cafe)\/(\d{5,12})(?=\D|$)/);
+  return m ? m[1] : null;
+}
 
 /* 화면 */
 function render() {
@@ -222,14 +234,16 @@ function fillSheet(id) {
   join.textContent = mine ? (me.time === sheetTime ? '여기 가는 중 · 취소하기' : `${sheetTime} 출발로 바꾸기`) : (me ? '이 가게로 바꾸기' : '여기로 갈래요');
   join.dataset.mode = mine && me.time === sheetTime ? 'leave' : 'join';
   $('sNaver').href = naverUrl(p);
-  $('sQuery').textContent = `"${searchName(p)}" 검색`;
+  const nv = board.naver?.[id];
+  $('sQuery').textContent = nv ? `가게 페이지로 바로 열어요 · ${nv.by}님이 연결` : `"${searchName(p)}" 검색`;
+  $('sLinkToggle').textContent = nv ? '다른 가게 페이지로 바꾸기' : '정확한 가게 페이지 연결하기';
   const pr = board.prices?.[id];
   $('sPriceNow').textContent = pr ? `${pr.by}님이 남긴 메모: ${pr.price.toLocaleString()}원` : '아직 메모가 없어요. 대표 메뉴 가격을 남기면 다른 동기에게도 보여요.';
 }
 function openSheet(id) {
   openId = id; lastFocus = document.activeElement;
   const me = myEntry(); sheetTime = me && me.placeId === id && me.time ? me.time : prefs.time;
-  $('sPrice').value = '';
+  $('sPrice').value = ''; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
   fillSheet(id);
   $('sheetBg').hidden = false; document.body.style.overflow = 'hidden';
   $('sheetClose').focus();
@@ -280,6 +294,15 @@ $('sJoin').addEventListener('click', async () => {
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
   if (await send({ action: 'join', name: prefs.name, placeId: openId, time: sheetTime }, `${p.name}, ${sheetTime} 출발로 정했어요`)) closeSheet();
   else if (dupName) openName(randomName(prefs.name));
+});
+$('sLinkToggle').addEventListener('click', () => { const f = $('sLinkForm'); f.hidden = !f.hidden; if (!f.hidden) $('sLinkInput').focus(); });
+$('sLinkForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = $('sLinkInput').value;
+  if (/naver\.me\//.test(raw)) { toast('짧은 공유 주소 말고, 네이버 지도 주소창의 전체 주소를 붙여 주세요'); return; }
+  const nid = parseNaverId(raw);
+  if (!nid) { toast('네이버 지도에서 가게를 열고 주소창 주소를 붙여 주세요'); return; }
+  send({ action: 'naver', placeId: openId, naverId: nid, name: prefs.name }, '이제 이 가게 페이지로 바로 열려요').then(ok => { if (ok) { $('sLinkInput').value = ''; $('sLinkForm').hidden = true; } });
 });
 $('sPriceForm').addEventListener('submit', e => {
   e.preventDefault();

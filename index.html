@@ -178,7 +178,15 @@
           </span>
           <svg class="size-5 shrink-0 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
         </a>
-        <p class="mt-2 text-xs text-mute">상호명으로 검색해요. 네이버 지도에서 오른쪽 아래 내 위치 버튼을 누르면 캠퍼스 근처 가게가 맨 위에 나와요.</p>
+        <button type="button" id="sLinkToggle" class="mt-2 cursor-pointer text-[13px] font-semibold text-brand">정확한 가게 페이지 연결하기</button>
+        <form id="sLinkForm" hidden class="mt-2 rounded-2xl bg-canvas p-3">
+          <p class="text-[12px] leading-relaxed text-sub">네이버 지도에서 이 가게를 눌러 열고, 주소창의 주소를 복사해 붙여 주세요. 한 번 연결하면 동기들 모두 이 가게 페이지로 바로 열려요.</p>
+          <div class="mt-2 flex gap-2">
+            <input type="url" id="sLinkInput" inputmode="url" placeholder="https://map.naver.com/p/entry/place/..." aria-label="네이버 지도 가게 주소" class="h-11 min-w-0 flex-1 rounded-xl bg-white px-3 text-[14px] placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <button type="submit" class="btn-brand h-11 px-4 text-[14px]">연결</button>
+          </div>
+        </form>
+        <p class="mt-2 text-xs text-mute">연결 전에는 상호명으로 검색해요. 네이버 지도에서 오른쪽 아래 내 위치 버튼을 누르면 근처 가게가 맨 위에 나와요.</p>
       </div>
 
       <div class="mt-6">
