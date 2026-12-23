@@ -1,0 +1,33 @@
+# main에 코드가 올라오면 서비스 스크린샷을 새로 찍어 docs/screenshots/에 올려요.
+# 문서만 바뀐 경우에는 돌지 않아요. Actions 탭에서 직접 돌릴 수도 있어요.
+name: 스크린샷 자동 갱신
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+permissions:
+  contents: write
+concurrency: screenshots
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - run: npx playwright install --with-deps chromium
+      - run: npm run shots
+      - name: 바뀐 스크린샷 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet && echo "바뀐 것 없음" && exit 0
+          git commit -m "스크린샷 자동 갱신"
+          git pull --rebase origin main
+          git push origin HEAD:main
