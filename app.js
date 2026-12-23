@@ -96,12 +96,16 @@ function storeBanner() {
 let toastTimer;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
 
+let lastBoard = '';
 async function refresh() {
   try { board = await api('GET'); }
   catch (e) {
     if (!e.server && !serverOk) { mode = 'preview'; board = await preview.get(); }
     else toast(e.server ? e.message : '연결이 잠시 끊겼어요. 곧 다시 불러올게요');
   }
+  const sig = JSON.stringify(board) + (prefs.name || '');
+  if (sig === lastBoard) return; // 바뀐 게 없으면 다시 그리지 않음 (누르던 버튼이 사라지지 않게)
+  lastBoard = sig;
   storeBanner(); render();
 }
 async function send(body, okText) {
@@ -430,6 +434,7 @@ function timeOf(t) { const d = new Date(t + 9 * 3600 * 1000); return d.toISOStri
 function renderChat(data) {
   const msgs = data.messages || [];
   chatSeen[chatKey(chatId)] = msgs.length; ls.set('lt-chat-seen', chatSeen);
+  if (board.chat) { if (msgs.length) board.chat[chatId] = msgs.length; else delete board.chat[chatId]; }
   const sig = msgs.map(m => m.id).join(',');
   if (sig === chatLast) return; chatLast = sig;
   const list = $('cList'), atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
@@ -469,7 +474,7 @@ function closeChat() {
   clearInterval(chatTimer); chatTimer = null; chatId = null;
   $('chatBg').hidden = true;
   if ($('sheetBg').hidden) document.body.style.overflow = '';
-  render();
+  render(); refresh();
 }
 $('chatClose').addEventListener('click', closeChat);
 $('chatBg').addEventListener('click', e => { if (e.target === $('chatBg')) closeChat(); });
