@@ -1,0 +1,11 @@
+{
+  "name": "lunch-together",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱",
+  "scripts": {
+    "dev": "node dev-server.js"
+  },
+  "engines": { "node": ">=18" }
+}

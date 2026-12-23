@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>같이 점심</title>
+<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록에서 여기 갈래요를 누르면 가게별로 모인 사람과 출발 시간이 보이고, 가격 메모를 함께 남기거나 룰렛으로 정할 수 있습니다. 빨간 바탕의 점심 투표판, 점심 모임 앱입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>같이 점심</h1>
+    <p class="sub">오늘 갈 가게를 고르면 같은 데 가는 동기가 보여요.</p>
+  </div>
+  <div class="me">
+    <label>닉네임 <input type="text" id="name" maxlength="12" placeholder="예: 영현" autocomplete="nickname"></label>
+    <label>출발 <select id="time"></select></label>
+    <span class="room">방 <b id="roomName"></b></span>
+  </div>
+  <p class="banner" id="banner" hidden></p>
+</header>
+
+<main>
+  <section class="board">
+    <div class="head">
+      <h2>오늘의 점심 모임</h2>
+      <span class="muted" id="date"></span>
+    </div>
+    <div id="mine" class="mine" hidden></div>
+    <ul id="groups" class="groups"></ul>
+    <p class="muted" id="noGroups">아직 아무도 고르지 않았어요. 오른쪽 목록에서 먼저 골라 보세요.</p>
+
+    <div class="wheelwrap">
+      <h2>못 고르겠으면 룰렛</h2>
+      <p class="muted">오른쪽 목록의 조건에 맞는 가게 중에서 하나를 뽑아요.</p>
+      <div class="wheelbox"><canvas id="wheel" aria-label="점심 룰렛"></canvas><div class="pin" aria-hidden="true"></div></div>
+      <div class="row center">
+        <button type="button" id="spin" class="primary">돌리기</button>
+      </div>
+      <p class="pick" id="pick" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="places">
+    <div class="head">
+      <h2>가게 고르기</h2>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="filters">
+      <label class="walk">걸어서 <b id="walkv">10</b>분 이내 <input type="range" id="walk" min="2" max="12" value="10"></label>
+      <div class="chips" id="cats"></div>
+      <label><input type="checkbox" id="cheap"> 가격 메모가 1만원 이내인 곳만</label>
+    </div>
+    <ul id="list" class="list"></ul>
+    <p class="note">목록 출처: 제로페이 가맹점 찾기(양천구 목동서로, 음식점 업종 8개), 2026년 12월 23일 조회. 도보 시간은 주소 번호로 어림한 값이에요. 비플 식권이 모든 제로페이 가맹점에서 쓰이는지는 확인이 필요해요.</p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
