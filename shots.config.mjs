@@ -19,9 +19,9 @@ export default {
     await api('/api/board', { room: ROOM, token: people[2].token, action: 'say', placeId: 'p01', text: '저도 바로 갈게요!' });
   },
   scenes: [
-    { name: '1-home', run: async page => { await page.click('[data-tab="find"]'); } },
+    { name: '1-home', run: async page => { await page.click('[role="tab"][data-tab="find"]'); } },
     { name: '2-detail', run: async page => { await page.click('#list [data-open="p01"]'); } },
     { name: '3-chat', run: async page => { await page.click('#list [data-open="p01"]'); await page.waitForTimeout(400); await page.click('#sChat'); await page.waitForTimeout(800); } },
-    { name: '4-today', run: async page => { await page.click('[data-tab="today"]'); } },
+    { name: '4-today', run: async page => { await page.click('[role="tab"][data-tab="today"]'); } },
   ],
 };
