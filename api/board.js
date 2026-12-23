@@ -1,6 +1,7 @@
 // GET  /api/board?room=sesac3          오늘의 점심 모임 현황
 // POST /api/board  {room, action, ...}  join | leave | review | unreview | price | naver
-import { hgetall, hset, hdel, storeKind } from '../lib/store.js';
+//                                       chat | say | unsay  (모임 채팅: 같은 가게에 가는 사람만)
+import { hgetall, hset, hdel, hlen, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
 
 const ROOM_RE = /^[a-z0-9-]{3,24}$/;
@@ -8,6 +9,7 @@ const TWO_DAYS = 60 * 60 * 48;
 const NINETY_DAYS = 60 * 60 * 24 * 90;
 const ONE_YEAR = 60 * 60 * 24 * 365;
 const REVIEW_MAX_PER_PLACE = 30;
+const CHAT_MAX = 200; // 모임 하나에 하루 최대 메시지 수
 const TASTES = new Set(['good', 'ok', 'meh']);
 const NAVER_KEY = 'lunch:naver'; // 가게별 네이버 플레이스 번호 (방과 상관없이 공유)
 
@@ -48,7 +50,23 @@ async function readBoard(room) {
     } catch {}
   }
   for (const list of Object.values(reviews)) list.sort((a, b) => b.at - a.at);
-  return { room, date, entries, prices, reviews, naver, store: storeKind };
+  // 모임 채팅 메시지 수 (내용은 모임 사람에게만)
+  const chat = {};
+  for (const id of new Set(entries.map(e => e.placeId))) {
+    const n = await hlen(`lunch:${room}:${date}:chat:${id}`);
+    if (n) chat[id] = n;
+  }
+  return { room, date, entries, prices, reviews, chat, naver, store: storeKind };
+}
+
+// 모임 채팅: 오늘 이 가게에 가기로 한 기기만 읽고 쓸 수 있어요
+async function readChat(room, placeId, token) {
+  const date = todayKST();
+  const raw = await hgetall(`lunch:${room}:${date}:chat:${placeId}`);
+  const messages = Object.values(raw).map(v => {
+    try { const m = JSON.parse(v); return { id: m.id, name: m.name, text: m.text, at: m.at, mine: m.token === token }; } catch { return null; }
+  }).filter(Boolean).sort((a, b) => a.at - b.at);
+  return { placeId, date, messages };
 }
 
 async function readJson(req) {
@@ -81,6 +99,25 @@ export default async function handler(req, res) {
       await hset(key, token, JSON.stringify({ name, placeId: q.placeId, time: cleanTime(q.time), at: Date.now() }), TWO_DAYS);
     } else if (q.action === 'leave') {
       await hdel(key, token);
+    } else if (q.action === 'chat' || q.action === 'say' || q.action === 'unsay') {
+      if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
+      const today = await hgetall(key);
+      let me = null; try { me = today[token] ? JSON.parse(today[token]) : null; } catch {}
+      if (!me || me.placeId !== q.placeId) return res.status(403).json({ error: '이 가게에 가기로 한 사람만 채팅할 수 있어요.' });
+      const ckey = `lunch:${room}:${todayKST()}:chat:${q.placeId}`;
+      if (q.action === 'say') {
+        const text = cleanText(q.text, 200);
+        if (!text) return res.status(400).json({ error: '보낼 말을 적어 주세요.' });
+        if ((await hlen(ckey)) >= CHAT_MAX) return res.status(429).json({ error: '오늘 이 모임 채팅이 가득 찼어요.' });
+        const at = Date.now(), id = at.toString(36) + Math.random().toString(36).slice(2, 7);
+        await hset(ckey, id, JSON.stringify({ id, token, name: me.name, text, at }), TWO_DAYS);
+      } else if (q.action === 'unsay') {
+        const id = String(q.id || '');
+        const all = await hgetall(ckey);
+        let m = null; try { m = all[id] ? JSON.parse(all[id]) : null; } catch {}
+        if (m && m.token === token) await hdel(ckey, id);
+      }
+      return res.status(200).json(await readChat(room, q.placeId, token));
     } else if (q.action === 'review') {
       if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
       const menu = cleanText(q.menu, 20);

@@ -39,7 +39,7 @@ let firstVisit = false;
 if (!prefs.name) { prefs.name = randomName(); firstVisit = true; savePrefs(); }
 
 let places = [];
-let board = { entries: [], prices: {}, reviews: {}, naver: {}, date: '' };
+let board = { entries: [], prices: {}, reviews: {}, chat: {}, naver: {}, date: '' };
 let mode = 'server'; // server | preview
 let query = '';
 let dupName = false;
@@ -48,8 +48,8 @@ let serverOk = false; // 서버가 한 번이라도 답하면 미리보기로 �
 /* 미리보기: 서버가 없을 때 이 브라우저 안에서만 저장 */
 const todayKST = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const preview = {
-  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? { naver: {}, reviews: {}, ...d } : { date, entries: {}, prices: (d && d.prices) || {}, reviews: (d && d.reviews) || {}, naver: (d && d.naver) || {} }; },
-  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, reviews: Object.fromEntries(Object.entries(d.reviews).map(([k, r]) => [k, [r]])), naver: d.naver, store: 'preview' }; },
+  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? { naver: {}, reviews: {}, chat: {}, ...d } : { date, entries: {}, chat: {}, prices: (d && d.prices) || {}, reviews: (d && d.reviews) || {}, naver: (d && d.naver) || {} }; },
+  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, reviews: Object.fromEntries(Object.entries(d.reviews).map(([k, r]) => [k, [r]])), chat: Object.fromEntries(Object.entries(d.chat).map(([k, v]) => [k, v.length]).filter(([, n]) => n)), naver: d.naver, store: 'preview' }; },
   async get() { return this.view(this.load()); },
   async post(b) {
     const d = this.load();
@@ -57,12 +57,20 @@ const preview = {
       if (Object.entries(d.entries).some(([t, e]) => t !== token && e.name === b.name)) throw new Error('오늘 이미 같은 닉네임이 있어요. 다른 닉네임을 써 주세요.');
       d.entries[token] = { name: b.name, placeId: b.placeId, time: b.time, at: Date.now() };
     }
-    if (b.action === 'leave') delete d.entries[token];
+    if (b.action === 'leave') { const was = d.entries[token]; delete d.entries[token]; if (was && !Object.values(d.entries).some(e => e.placeId === was.placeId)) delete d.chat[was.placeId]; }
     if (b.action === 'review') {
       if (!b.menu || !b.taste) throw new Error(!b.menu ? '먹은 메뉴를 적어 주세요.' : '맛이 어땠는지 골라 주세요.');
       d.reviews[b.placeId] = { name: b.name || '익명', menu: b.menu, price: b.price == null ? null : Math.round(b.price), taste: b.taste, text: b.text || '', at: Date.now() };
     }
     if (b.action === 'unreview') delete d.reviews[b.placeId];
+    if (b.action === 'chat' || b.action === 'say' || b.action === 'unsay') {
+      if (d.entries[token]?.placeId !== b.placeId) throw new Error('이 가게에 가기로 한 사람만 채팅할 수 있어요.');
+      const list = d.chat[b.placeId] ||= [];
+      if (b.action === 'say') list.push({ id: Date.now().toString(36), name: d.entries[token].name, text: String(b.text).slice(0, 200), at: Date.now(), mine: true });
+      if (b.action === 'unsay') d.chat[b.placeId] = list.filter(m => m.id !== b.id);
+      ls.set('lt-preview', d);
+      return { placeId: b.placeId, date: d.date, messages: d.chat[b.placeId] };
+    }
     if (b.action === 'price') d.prices[b.placeId] = { price: Math.round(b.price), by: b.name || '익명', at: Date.now() };
     if (b.action === 'naver') d.naver[b.placeId] = { id: b.naverId, by: b.name || '익명' };
     ls.set('lt-preview', d);
@@ -109,6 +117,10 @@ const reviewsOf = id => board.reviews?.[id] || [];
 const priceOf = id => reviewsOf(id).find(r => r.price)?.price ?? board.prices?.[id]?.price ?? null;
 const myReviews = ls.get('lt-my-reviews', {}); // 가게 번호 → 내가 남긴 한줄평 시각
 const myReviewOf = id => reviewsOf(id).find(r => r.at === myReviews[id]) || null;
+// 모임 채팅: 안 읽은 메시지 표시는 이 기기에서 마지막으로 본 개수로 판단
+const chatSeen = ls.get('lt-chat-seen', {});
+const chatKey = id => `${board.date}:${id}`;
+function chatNew() { const me = myEntry(); if (!me) return false; return (board.chat?.[me.placeId] || 0) > (chatSeen[chatKey(me.placeId)] || 0); }
 const TASTE = { good: ['😋', '맛있어요'], ok: ['🙂', '괜찮아요'], meh: ['😐', '아쉬워요'] };
 function ago(t) {
   const m = Math.floor((Date.now() - t) / 60000);
@@ -169,13 +181,16 @@ function render() {
   $('count').textContent = `걸어서 ${prefs.walk}분 안에 ${list.length}곳이 있어요`;
   $('list').innerHTML = list.map(p => {
     const n = goingTo(p.id).length, chosen = me && me.placeId === p.id, pt = priceTag(p.id);
-    const right = chosen ? '<span class="shrink-0 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">내 선택</span>'
-      : n ? `<span class="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">${n}명 가요</span>` : chevron;
+    const goers = goingTo(p.id);
+    const stack = `<span class="flex shrink-0 -space-x-2">${goers.slice(0, 3).map(e => avatar(e.name, 'size-7 text-[11px]')).join('')}</span>`;
+    const right = chosen ? `<span class="flex shrink-0 flex-col items-end gap-1">${stack}<span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">내 선택</span></span>`
+      : n ? stack : chevron;
+    const who = n ? `<span class="mt-1 block truncate text-[13px] font-semibold text-brand">${goers.slice(0, 2).map(e => esc(e.name)).join(', ')}${n > 2 ? ` 외 ${n - 2}명` : ''} 가요</span>` : '';
     return `<li><button type="button" class="card flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[#f9fafb] active:bg-canvas${chosen ? ' bg-brand-soft/50' : ''}" data-open="${esc(p.id)}">
       <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-canvas text-[26px]" aria-hidden="true">${EMOJI[p.cat] || '🍴'}</span>
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[16px] font-semibold">${esc(p.name)}</span>
-        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>
+        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>${who}
       </span>${right}
     </button></li>`;
   }).join('') || `<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">검색어나 조건을 바꿔 보세요.</p></li>`;
@@ -202,7 +217,7 @@ function render() {
         <span class="min-w-0 truncate text-[14px] text-sub">${who}</span>
       </div>
       ${times.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${times.map(t => `<span class="rounded-lg bg-canvas px-2 py-1 text-[12px] font-semibold text-sub">${esc(t)} 출발</span>`).join('')}</div>` : ''}
-      ${joined ? '<p class="mt-4 rounded-2xl bg-brand-soft py-3 text-center text-[14px] font-bold text-brand">내가 참여한 모임이에요</p>'
+      ${joined ? `<button type="button" data-act="chat" class="btn-brand relative mt-4 h-12 w-full text-[15px]${chatNew() ? ' newdot' : ''}">모임 채팅${board.chat?.[id] ? ` ${board.chat[id]}` : ''}</button>`
         : `<button type="button" data-open="${esc(id)}" class="btn-soft mt-4 h-12 w-full text-[15px]">나도 갈래요</button>`}
     </li>`;
   }).join('');
@@ -217,6 +232,7 @@ function render() {
         <span class="block truncate text-[15px] font-bold">${esc(p.name)}</span>
         <span class="block text-[12px] text-white/60">${me.time ? esc(me.time) + ' 출발 · ' : ''}${with_ > 0 ? `${with_}명과 함께` : '아직 혼자예요'}</span>
       </button>
+      <button type="button" data-act="chat" class="btn relative h-10 bg-brand px-3.5 text-[13px] text-white hover:bg-brand-dark${chatNew() ? ' newdot' : ''}">채팅</button>
       <button type="button" data-act="leave" class="btn h-10 bg-white/10 px-3.5 text-[13px] text-white hover:bg-white/20">취소</button>
     </div>`;
   } else {
@@ -247,6 +263,8 @@ function fillSheet(id) {
   $('sName').textContent = p.name;
   $('sAddr').innerHTML = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7.5 7.5 0 0 1 7.5 7.5c0 5.2-6.1 11.4-6.8 12.1a1 1 0 0 1-1.4 0C10.6 20.9 4.5 14.7 4.5 9.5A7.5 7.5 0 0 1 12 2Zm0 4.6a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z"/></svg>' + esc('서울 ' + p.addr);
   $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="me-${e.name === prefs.name} inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[14px] font-medium ${e.name === prefs.name ? 'bg-brand-soft text-brand' : 'bg-canvas text-sub'}">${avatar(e.name, 'size-6 text-[10px]')}${esc(e.name)}${e.time ? ` <span class="text-mute">${esc(e.time)}</span>` : ''}</span>`).join('') : '<p class="text-[14px] text-mute">아직 없어요. 첫 번째로 가 보세요.</p>';
+  $('sChat').hidden = !mine;
+  if (mine) { $('sChat').textContent = `모임 채팅방 열기${board.chat?.[id] ? ` · ${board.chat[id]}` : ''}`; $('sChat').classList.toggle('newdot', chatNew()); }
   $('sTimes').innerHTML = TIMES.map(t => `<button type="button" data-time="${t}" aria-pressed="${t === sheetTime}">${t}</button>`).join('');
   const join = $('sJoin');
   join.classList.toggle('leave', !!(mine && me.time === sheetTime));
@@ -334,11 +352,12 @@ document.addEventListener('click', e => {
   if (b.dataset.time) { sheetTime = b.dataset.time; prefs.time = sheetTime; savePrefs(); fillSheet(openId); return; }
   const act = b.dataset.act;
   if (act === 'leave') send({ action: 'leave' }, '오늘 선택을 취소했어요');
+  if (act === 'chat') openChat();
     if (act === 'gospin') { setTab('spin'); document.querySelector('[data-panel="spin"]').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('chatBg').hidden) closeChat(); else if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
 $('sJoin').addEventListener('click', async () => {
   const p = placeById(openId);
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
@@ -397,6 +416,74 @@ $('q').addEventListener('input', e => { query = e.target.value; render(); });
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
 $('walk').addEventListener('input', e => { prefs.walk = +e.target.value; savePrefs(); render(); });
 $('cheap').addEventListener('change', e => { prefs.cheap = e.target.checked; savePrefs(); render(); });
+
+/* 모임 채팅 */
+let chatId = null, chatTimer = null, chatLast = null;
+async function chatApi(body) {
+  if (mode === 'preview') return preview.post(body);
+  const res = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error || '채팅을 불러오지 못했어요.');
+  return data;
+}
+function timeOf(t) { const d = new Date(t + 9 * 3600 * 1000); return d.toISOString().slice(11, 16); } // 한국 시간
+function renderChat(data) {
+  const msgs = data.messages || [];
+  chatSeen[chatKey(chatId)] = msgs.length; ls.set('lt-chat-seen', chatSeen);
+  const sig = msgs.map(m => m.id).join(',');
+  if (sig === chatLast) return; chatLast = sig;
+  const list = $('cList'), atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  list.innerHTML = msgs.length ? msgs.map((m, i) => {
+    const prev = msgs[i - 1], cont = prev && prev.name === m.name && !prev.mine === !m.mine && m.at - prev.at < 120000;
+    if (m.mine) return `<li class="flex items-end justify-end gap-1.5${cont ? ' !mt-0.5' : ''}"><button type="button" data-unsay="${esc(m.id)}" class="cursor-pointer text-[11px] text-mute hover:text-[#f04452]" aria-label="내 메시지 지우기">${timeOf(m.at)} · 지우기</button><p class="max-w-[75%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-[15px] leading-snug break-words text-white">${esc(m.text)}</p></li>`;
+    return `<li class="flex items-end gap-2${cont ? ' !mt-0.5' : ''}">${cont ? '<span class="size-7 shrink-0"></span>' : avatar(m.name, 'size-7 text-[11px] shrink-0')}<div class="max-w-[75%]">${cont ? '' : `<p class="mb-0.5 text-[12px] font-semibold text-sub">${esc(m.name)}</p>`}<p class="rounded-2xl rounded-bl-md bg-white px-3.5 py-2 text-[15px] leading-snug break-words">${esc(m.text)}</p></div><span class="text-[11px] text-mute">${timeOf(m.at)}</span></li>`;
+  }).join('') : '<li class="py-10 text-center text-[14px] leading-relaxed text-mute">같이 가는 사람끼리만 보이는 채팅방이에요.<br>만날 곳과 시간을 정해 보세요. 내일이면 사라져요.</li>';
+  if (atBottom || !data._polled) list.scrollTop = list.scrollHeight;
+}
+function fillChatHead() {
+  const p = placeById(chatId), ents = goingTo(chatId);
+  if (!p) return;
+  const times = [...new Set(ents.map(e => e.time).filter(Boolean))].sort();
+  $('cEmoji').textContent = EMOJI[p.cat] || '🍴';
+  $('cName').textContent = p.name;
+  $('cSub').textContent = `${ents.length}명${times.length ? ' · ' + times.join(', ') + ' 출발' : ''}`;
+  $('cMembers').innerHTML = ents.map(e => `<span class="inline-flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-[13px] font-medium ${e.name === prefs.name ? 'bg-brand-soft text-brand' : 'bg-canvas text-sub'}">${avatar(e.name, 'size-6 text-[10px]')}${esc(e.name)}</span>`).join('');
+}
+async function pollChat(first) {
+  if (!chatId) return;
+  try { const d = await chatApi({ action: 'chat', placeId: chatId }); d._polled = !first; renderChat(d); }
+  catch (e) { toast(e.message); closeChat(); }
+}
+function openChat() {
+  const me = myEntry(); if (!me) return;
+  chatId = me.placeId; chatLast = null;
+  fillChatHead();
+  $('cList').innerHTML = '<li class="py-10 text-center text-[14px] text-mute">불러오는 중…</li>';
+  $('chatBg').hidden = false; document.body.style.overflow = 'hidden';
+  pollChat(true);
+  clearInterval(chatTimer);
+  chatTimer = setInterval(() => { if (document.visibilityState === 'visible') { pollChat(false); fillChatHead(); } }, 3500);
+  setTimeout(() => $('chatInput').focus(), 50);
+}
+function closeChat() {
+  clearInterval(chatTimer); chatTimer = null; chatId = null;
+  $('chatBg').hidden = true;
+  if ($('sheetBg').hidden) document.body.style.overflow = '';
+  render();
+}
+$('chatClose').addEventListener('click', closeChat);
+$('chatBg').addEventListener('click', e => { if (e.target === $('chatBg')) closeChat(); });
+$('chatForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('chatInput').value.trim(); if (!text || !chatId) return;
+  $('chatInput').value = '';
+  try { renderChat(await chatApi({ action: 'say', placeId: chatId, text })); $('cList').scrollTop = $('cList').scrollHeight; }
+  catch (err) { $('chatInput').value = text; toast(err.message); }
+});
+$('cList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-unsay]'); if (!b) return;
+  try { chatLast = null; renderChat(await chatApi({ action: 'unsay', placeId: chatId, id: b.dataset.unsay })); } catch (err) { toast(err.message); }
+});
 
 /* 룰렛 */
 const cv = $('wheel'), ctx = cv.getContext('2d');
