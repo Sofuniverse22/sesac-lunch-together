@@ -4,7 +4,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const CATS = ['전체','한식','중식','일식','양식','분식·간편','버거·샐러드'];
 const COLORS = ['#3182f6','#e8f3ff','#1b64da','#ffffff','#64a8ff','#d6e9ff'];
 const INK = c => ['#3182f6','#1b64da','#64a8ff'].includes(c) ? '#ffffff' : '#1b64da';
-const VOUCHER = 10000;
+// 캠퍼스 설정: 새 캠퍼스는 여기에 한 줄 추가하고 가게 목록 파일을 만들면 돼요.
+const CAMPUSES = [
+  { id: 'yangcheon', name: '양천캠퍼스', area: '양천구청', places: 'places.json', voucher: 10000, room: 'sesac-yangcheon', ready: true },
+];
+const CAMPUS = CAMPUSES.find(c => c.ready) || CAMPUSES[0];
+const VOUCHER = CAMPUS.voucher;
 const EMOJI = {'한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식·간편':'🍙','버거·샐러드':'🍔'};
 const AVC = ['#3182f6','#1b64da','#4b96fb','#2a6fdb','#5aa2ff','#1957c2'];
 function avatar(name, cls = 'size-8 text-[13px]') {
@@ -21,7 +26,7 @@ const randomName = (not) => { let n; do { n = pickOne(ADJ) + pickOne(FOOD); } wh
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* 방, 기기, 내 설정 */
-const room = (new URLSearchParams(location.search).get('room') || 'sesac-yangcheon').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'sesac-yangcheon';
+const room = (new URLSearchParams(location.search).get('room') || CAMPUS.room).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || CAMPUS.room;
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -286,13 +291,21 @@ document.addEventListener('click', e => {
 });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
 $('sJoin').addEventListener('click', async () => {
   const p = placeById(openId);
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
   if (await send({ action: 'join', name: prefs.name, placeId: openId, time: sheetTime }, `${p.name}, ${sheetTime} 출발로 정했어요`)) closeSheet();
   else if (dupName) openName(randomName(prefs.name));
 });
+/* 캠퍼스 선택 (지금은 양천캠퍼스만) */
+$('campusBtn').textContent = `SeSAC ${CAMPUS.name}`;
+$('campusList').innerHTML = CAMPUSES.map(c => `<li class="flex items-center gap-3 px-4 py-4"><span class="grid size-10 place-items-center rounded-xl bg-brand-soft text-[15px] font-bold text-brand" aria-hidden="true">${esc(c.name[0])}</span><span class="min-w-0 flex-1"><span class="block text-[16px] font-semibold">SeSAC ${esc(c.name)}</span><span class="block text-[13px] text-mute">${esc(c.area)} 근처 · 식권 ${(c.voucher / 10000)}만원</span></span>${c.id === CAMPUS.id ? '<span class="rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">이용 중</span>' : ''}</li>`).join('')
+  + '<li class="flex items-center gap-3 px-4 py-4 opacity-60"><span class="grid size-10 place-items-center rounded-xl bg-canvas text-[18px] text-mute" aria-hidden="true">+</span><span class="min-w-0 flex-1"><span class="block text-[16px] font-semibold">다른 캠퍼스</span><span class="block text-[13px] text-mute">우리 캠퍼스 근처 가게도 곧 추가할게요</span></span><span class="rounded-full bg-canvas px-2.5 py-1 text-xs font-bold text-sub">업데이트 예정</span></li>';
+const closeCampus = () => { $('campusBg').hidden = true; };
+$('campusBtn').addEventListener('click', () => { $('campusBg').hidden = false; $('campusClose').focus(); });
+$('campusClose').addEventListener('click', closeCampus);
+$('campusBg').addEventListener('click', e => { if (e.target === $('campusBg')) closeCampus(); });
 $('sLinkToggle').addEventListener('click', () => { const f = $('sLinkForm'); f.hidden = !f.hidden; if (!f.hidden) $('sLinkInput').focus(); });
 $('sLinkForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -367,7 +380,7 @@ $('spinBtn').addEventListener('click', () => {
 async function start() {
   $('walk').value = prefs.walk; $('cheap').checked = prefs.cheap; $('sort').value = prefs.sort;
   renderCats(); setTab(prefs.tab || 'find');
-  try { places = await (await fetch('places.json')).json(); } catch { setBanner('가게 목록을 불러오지 못했어요. 새로고침해 주세요.'); }
+  try { places = await (await fetch(CAMPUS.places)).json(); } catch { setBanner('가게 목록을 불러오지 못했어요. 새로고침해 주세요.'); }
   await refresh();
   if (firstVisit) toast(`닉네임은 ${prefs.name}(으)로 정했어요. 위에서 바꿀 수 있어요`);
   setInterval(() => { if (document.visibilityState === 'visible' && mode === 'server') refresh(); }, 10000);

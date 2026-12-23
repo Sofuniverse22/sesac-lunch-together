@@ -48,7 +48,11 @@
     <!-- 가게 찾기 -->
     <section data-panel="find" id="panel-find">
       <div class="pt-3 pb-5">
-        <p class="text-[13px] font-semibold text-brand">SeSAC 양천캠퍼스 · 식권 1만원</p>
+        <p class="flex items-center gap-1 text-[13px] font-semibold text-brand">
+          <button type="button" id="campusBtn" aria-label="캠퍼스 바꾸기" class="inline-flex cursor-pointer items-center gap-0.5 rounded-lg hover:underline">SeSAC 양천캠퍼스</button>
+          <svg aria-hidden="true" class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          <span class="text-brand/60">· 식권 1만원</span>
+        </p>
         <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">오늘 점심, 어디로 갈까요?</h1>
         <p id="count" class="mt-1.5 text-[15px] text-sub"></p>
       </div>
@@ -211,6 +215,19 @@
     <div class="border-t border-line/60 bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
       <button type="button" id="sJoin" class="btn-brand h-14 w-full text-[17px]">여기로 갈래요</button>
     </div>
+  </div>
+</div>
+
+<!-- 캠퍼스 선택 -->
+<div id="campusBg" hidden class="fixed inset-0 z-50 flex items-end justify-center bg-black/45">
+  <div role="dialog" aria-modal="true" aria-labelledby="cTitle" class="sheet-in relative w-full max-w-[480px] rounded-t-[28px] bg-white px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+    <div class="mx-auto h-1 w-9 rounded-full bg-line" aria-hidden="true"></div>
+    <button type="button" id="campusClose" aria-label="닫기" class="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-canvas text-sub transition active:scale-95">
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="cTitle" class="mt-5 text-[22px] font-bold tracking-tight">캠퍼스 선택</h2>
+    <p class="mt-1 text-[14px] text-sub">지금은 양천캠퍼스 근처 가게만 있어요.</p>
+    <ul id="campusList" class="mt-4 divide-y divide-line/70 overflow-hidden rounded-2xl bg-canvas/60"></ul>
   </div>
 </div>
 
