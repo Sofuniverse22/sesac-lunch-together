@@ -39,7 +39,7 @@ let firstVisit = false;
 if (!prefs.name) { prefs.name = randomName(); firstVisit = true; savePrefs(); }
 
 let places = [];
-let board = { entries: [], prices: {}, naver: {}, date: '' };
+let board = { entries: [], prices: {}, reviews: {}, naver: {}, date: '' };
 let mode = 'server'; // server | preview
 let query = '';
 let dupName = false;
@@ -48,8 +48,8 @@ let serverOk = false; // 서버가 한 번이라도 답하면 미리보기로 �
 /* 미리보기: 서버가 없을 때 이 브라우저 안에서만 저장 */
 const todayKST = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 const preview = {
-  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? { naver: {}, ...d } : { date, entries: {}, prices: (d && d.prices) || {}, naver: (d && d.naver) || {} }; },
-  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, naver: d.naver, store: 'preview' }; },
+  load() { const d = ls.get('lt-preview', null), date = todayKST(); return d && d.date === date ? { naver: {}, reviews: {}, ...d } : { date, entries: {}, prices: (d && d.prices) || {}, reviews: (d && d.reviews) || {}, naver: (d && d.naver) || {} }; },
+  view(d) { return { room, date: d.date, entries: Object.values(d.entries).sort((a, b) => a.at - b.at), prices: d.prices, reviews: Object.fromEntries(Object.entries(d.reviews).map(([k, r]) => [k, [r]])), naver: d.naver, store: 'preview' }; },
   async get() { return this.view(this.load()); },
   async post(b) {
     const d = this.load();
@@ -58,6 +58,11 @@ const preview = {
       d.entries[token] = { name: b.name, placeId: b.placeId, time: b.time, at: Date.now() };
     }
     if (b.action === 'leave') delete d.entries[token];
+    if (b.action === 'review') {
+      if (!b.menu || !b.taste) throw new Error(!b.menu ? '먹은 메뉴를 적어 주세요.' : '맛이 어땠는지 골라 주세요.');
+      d.reviews[b.placeId] = { name: b.name || '익명', menu: b.menu, price: b.price == null ? null : Math.round(b.price), taste: b.taste, text: b.text || '', at: Date.now() };
+    }
+    if (b.action === 'unreview') delete d.reviews[b.placeId];
     if (b.action === 'price') d.prices[b.placeId] = { price: Math.round(b.price), by: b.name || '익명', at: Date.now() };
     if (b.action === 'naver') d.naver[b.placeId] = { id: b.naverId, by: b.name || '익명' };
     ls.set('lt-preview', d);
@@ -99,7 +104,18 @@ async function send(body, okText) {
 
 /* 계산 */
 const placeById = id => places.find(p => p.id === id);
-const priceOf = id => board.prices?.[id]?.price ?? null;
+const reviewsOf = id => board.reviews?.[id] || [];
+// 가격: 가장 최근 한줄평에 적힌 가격, 없으면 예전 가격 메모
+const priceOf = id => reviewsOf(id).find(r => r.price)?.price ?? board.prices?.[id]?.price ?? null;
+const myReviews = ls.get('lt-my-reviews', {}); // 가게 번호 → 내가 남긴 한줄평 시각
+const myReviewOf = id => reviewsOf(id).find(r => r.at === myReviews[id]) || null;
+const TASTE = { good: ['😋', '맛있어요'], ok: ['🙂', '괜찮아요'], meh: ['😐', '아쉬워요'] };
+function ago(t) {
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return '방금'; if (m < 60) return `${m}분 전`;
+  const h = Math.floor(m / 60); if (h < 24) return `${h}시간 전`;
+  const d = Math.floor(h / 24); return d < 30 ? `${d}일 전` : `${Math.floor(d / 30)}달 전`;
+}
 const myEntry = () => prefs.name ? board.entries.find(e => e.name === prefs.name) : null;
 const goingTo = id => board.entries.filter(e => e.placeId === id);
 function filtered() {
@@ -159,7 +175,7 @@ function render() {
       <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-canvas text-[26px]" aria-hidden="true">${EMOJI[p.cat] || '🍴'}</span>
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[16px] font-semibold">${esc(p.name)}</span>
-        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}</span>
+        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>
       </span>${right}
     </button></li>`;
   }).join('') || `<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">검색어나 조건을 바꿔 보세요.</p></li>`;
@@ -240,13 +256,44 @@ function fillSheet(id) {
   const nv = board.naver?.[id];
   $('sQuery').textContent = nv ? `가게 페이지로 바로 열어요 · ${nv.by}님이 연결` : `"${searchName(p)}" 검색`;
   $('sLinkToggle').textContent = nv ? '다른 가게 페이지로 바꾸기' : '정확한 가게 페이지 연결하기';
-  const pr = board.prices?.[id];
-  $('sPriceNow').textContent = pr ? `${pr.by}님이 남긴 메모: ${pr.price.toLocaleString()}원` : '아직 메모가 없어요. 대표 메뉴 가격을 남기면 다른 동기에게도 보여요.';
+  fillReviews(id);
+}
+let revAll = false, revTaste = '';
+function fillReviews(id) {
+  const list = reviewsOf(id), mine = myReviewOf(id);
+  $('sRevCount').textContent = list.length ? list.length : '';
+  const cnt = k => list.filter(r => r.taste === k).length;
+  $('sRevSummary').textContent = list.length
+    ? Object.keys(TASTE).filter(k => cnt(k)).map(k => `${TASTE[k][1]} ${cnt(k)}`).join(' · ')
+    : '아직 한줄평이 없어요. 먹은 메뉴와 가격, 맛을 남기면 다른 동기에게도 보여요.';
+  if ($('sRevForm').hidden) $('sRevToggle').textContent = mine ? '내 한줄평 고치기' : '한줄평 남기기';
+  const shown = revAll ? list : list.slice(0, 3);
+  $('sRevList').innerHTML = shown.map(r => {
+    const me = r === mine, t = TASTE[r.taste] || TASTE.ok;
+    const price = r.price ? ` <span class="${r.price > VOUCHER ? 'text-[#f04452]' : 'text-brand'} font-semibold">${r.price.toLocaleString()}원</span>` : '';
+    return `<li class="rounded-2xl ${me ? 'bg-brand-soft/60' : 'bg-canvas'} p-3.5">
+      <div class="flex items-center gap-2">${avatar(r.name, 'size-6 text-[10px]')}<span class="text-[14px] font-semibold">${esc(r.name)}${me ? ' <span class="text-brand">(나)</span>' : ''}</span><span class="ml-auto text-xs text-mute">${ago(r.at)}</span></div>
+      <p class="mt-2 text-[15px]"><span aria-hidden="true">${t[0]}</span> <span class="font-semibold">${esc(r.menu)}</span>${price} <span class="text-[13px] text-sub">· ${t[1]}</span></p>
+      ${r.text ? `<p class="mt-1 text-[14px] leading-relaxed text-sub">${esc(r.text)}</p>` : ''}
+    </li>`;
+  }).join('');
+  $('sRevMore').hidden = list.length <= 3;
+  $('sRevMore').textContent = revAll ? '접기' : `한줄평 ${list.length - 3}개 더 보기`;
+}
+function setTaste(t) { revTaste = t; $('sRevTaste').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.taste === t))); }
+function openRevForm(open) {
+  const f = $('sRevForm'); f.hidden = !open;
+  if (open) {
+    const mine = myReviewOf(openId);
+    $('sRevMenu').value = mine?.menu || ''; $('sRevPrice').value = mine?.price || ''; $('sRevText').value = mine?.text || '';
+    setTaste(mine?.taste || ''); $('sRevDelete').hidden = !mine;
+    $('sRevToggle').textContent = '닫기'; $('sRevMenu').focus();
+  } else fillReviews(openId);
 }
 function openSheet(id) {
   openId = id; lastFocus = document.activeElement;
   const me = myEntry(); sheetTime = me && me.placeId === id && me.time ? me.time : prefs.time;
-  $('sPrice').value = ''; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
+  revAll = false; $('sRevForm').hidden = true; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
   fillSheet(id);
   $('sheetBg').hidden = false; document.body.style.overflow = 'hidden';
   $('sheetClose').focus();
@@ -315,11 +362,31 @@ $('sLinkForm').addEventListener('submit', e => {
   if (!nid) { toast('네이버 지도에서 가게를 열고 주소창 주소를 붙여 주세요'); return; }
   send({ action: 'naver', placeId: openId, naverId: nid, name: prefs.name }, '이제 이 가게 페이지로 바로 열려요').then(ok => { if (ok) { $('sLinkInput').value = ''; $('sLinkForm').hidden = true; } });
 });
-$('sPriceForm').addEventListener('submit', e => {
+$('sRevToggle').addEventListener('click', () => openRevForm($('sRevForm').hidden));
+$('sRevMore').addEventListener('click', () => { revAll = !revAll; fillReviews(openId); });
+$('sRevTaste').addEventListener('click', e => { const b = e.target.closest('[data-taste]'); if (b) setTaste(b.dataset.taste); });
+$('sRevForm').addEventListener('submit', e => {
   e.preventDefault();
-  const v = Number($('sPrice').value);
-  if (!(v >= 1000 && v <= 100000)) { toast('가격은 1,000원에서 100,000원 사이로 적어 주세요'); return; }
-  send({ action: 'price', placeId: openId, price: v, name: prefs.name }, '가격 메모를 남겼어요').then(ok => { if (ok) $('sPrice').value = ''; });
+  const menu = $('sRevMenu').value.trim(), text = $('sRevText').value.trim(), pv = $('sRevPrice').value;
+  const price = pv === '' ? null : Number(pv);
+  if (!menu) { toast('먹은 메뉴를 적어 주세요'); $('sRevMenu').focus(); return; }
+  if (!revTaste) { toast('맛이 어땠는지 골라 주세요'); return; }
+  if (price != null && !(price >= 1000 && price <= 100000)) { toast('가격은 1,000원에서 100,000원 사이로 적어 주세요'); return; }
+  const id = openId;
+  send({ action: 'review', placeId: id, menu, price, taste: revTaste, text, name: prefs.name }, '한줄평을 남겼어요').then(ok => {
+    if (!ok) return;
+    const mineNow = reviewsOf(id).filter(r => r.name === prefs.name && r.menu === menu).sort((a, b) => b.at - a.at)[0];
+    if (mineNow) { myReviews[id] = mineNow.at; ls.set('lt-my-reviews', myReviews); }
+    if (openId === id) openRevForm(false);
+  });
+});
+$('sRevDelete').addEventListener('click', () => {
+  const id = openId;
+  send({ action: 'unreview', placeId: id }, '한줄평을 지웠어요').then(ok => {
+    if (!ok) return;
+    delete myReviews[id]; ls.set('lt-my-reviews', myReviews);
+    if (openId === id) openRevForm(false);
+  });
 });
 $('meChip').addEventListener('click', () => openName());
 $('share').addEventListener('click', () => {

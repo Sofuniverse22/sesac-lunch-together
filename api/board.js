@@ -1,5 +1,5 @@
 // GET  /api/board?room=sesac3          오늘의 점심 모임 현황
-// POST /api/board  {room, action, ...}  join | leave | price | naver
+// POST /api/board  {room, action, ...}  join | leave | review | unreview | price | naver
 import { hgetall, hset, hdel, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
 
@@ -7,6 +7,8 @@ const ROOM_RE = /^[a-z0-9-]{3,24}$/;
 const TWO_DAYS = 60 * 60 * 48;
 const NINETY_DAYS = 60 * 60 * 24 * 90;
 const ONE_YEAR = 60 * 60 * 24 * 365;
+const REVIEW_MAX_PER_PLACE = 30;
+const TASTES = new Set(['good', 'ok', 'meh']);
 const NAVER_KEY = 'lunch:naver'; // 가게별 네이버 플레이스 번호 (방과 상관없이 공유)
 
 // 한국 시간 기준 오늘 날짜 (YYYY-MM-DD)
@@ -14,6 +16,7 @@ function todayKST() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
+const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const cleanTime = s => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(s)) ? String(s) : '');
 
 async function readBoard(room) {
@@ -35,7 +38,17 @@ async function readBoard(room) {
   for (const [id, v] of Object.entries(rawNaver)) {
     try { const n = JSON.parse(v); if (/^\d{5,12}$/.test(n.id)) naver[id] = { id: n.id, by: n.by }; } catch {}
   }
-  return { room, date, entries, prices, naver, store: storeKind };
+  // 한줄평: 기기마다 가게당 하나 (토큰은 돌려주지 않음)
+  const rawReviews = await hgetall(`lunch:${room}:reviews`);
+  const reviews = {};
+  for (const v of Object.values(rawReviews)) {
+    try {
+      const r = JSON.parse(v);
+      (reviews[r.placeId] ||= []).push({ name: r.name, menu: r.menu, price: r.price, taste: r.taste, text: r.text, at: r.at });
+    } catch {}
+  }
+  for (const list of Object.values(reviews)) list.sort((a, b) => b.at - a.at);
+  return { room, date, entries, prices, reviews, naver, store: storeKind };
 }
 
 async function readJson(req) {
@@ -68,6 +81,27 @@ export default async function handler(req, res) {
       await hset(key, token, JSON.stringify({ name, placeId: q.placeId, time: cleanTime(q.time), at: Date.now() }), TWO_DAYS);
     } else if (q.action === 'leave') {
       await hdel(key, token);
+    } else if (q.action === 'review') {
+      if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
+      const menu = cleanText(q.menu, 20);
+      const text = cleanText(q.text, 60);
+      const taste = TASTES.has(q.taste) ? q.taste : '';
+      const hasPrice = q.price !== undefined && q.price !== null && q.price !== '';
+      const price = hasPrice ? Math.round(Number(q.price)) : null;
+      if (!menu) return res.status(400).json({ error: '먹은 메뉴를 적어 주세요.' });
+      if (!taste) return res.status(400).json({ error: '맛이 어땠는지 골라 주세요.' });
+      if (hasPrice && !(price >= 1000 && price <= 100000)) return res.status(400).json({ error: '가격은 1,000원에서 100,000원 사이로 적어 주세요.' });
+      const rkey = `lunch:${room}:reviews`;
+      const field = `${q.placeId}:${token}`;
+      const all = await hgetall(rkey);
+      const others = Object.entries(all).filter(([f]) => f.startsWith(q.placeId + ':') && f !== field)
+        .map(([f, v]) => { try { return [f, JSON.parse(v).at]; } catch { return [f, 0]; } })
+        .sort((a, b) => b[1] - a[1]);
+      for (const [f] of others.slice(REVIEW_MAX_PER_PLACE - 1)) await hdel(rkey, f); // 오래된 것부터 정리
+      await hset(rkey, field, JSON.stringify({ placeId: q.placeId, name: cleanName(q.name) || '익명', menu, price, taste, text, at: Date.now() }), ONE_YEAR);
+    } else if (q.action === 'unreview') {
+      if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
+      await hdel(`lunch:${room}:reviews`, `${q.placeId}:${token}`);
     } else if (q.action === 'price') {
       if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
       const price = Math.round(Number(q.price));

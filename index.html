@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>같이 점심</title>
-<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 모바일 앱 스타일 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록을 검색하고, 가게를 눌러 출발 시간을 정해 참여하고, 네이버 지도로 리뷰를 보거나 가격 메모를 남기고, 룰렛으로 정할 수 있습니다. 흰색과 파란색, 아래 탭 바가 있는 점심 모임 앱입니다.">
+<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 모바일 앱 스타일 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록을 검색하고, 가게를 눌러 출발 시간을 정해 참여하고, 네이버 지도로 리뷰를 보거나 먹은 메뉴와 가격, 맛 한줄평을 남기고, 룰렛으로 정할 수 있습니다. 흰색과 파란색, 아래 탭 바가 있는 점심 모임 앱입니다.">
 <meta name="theme-color" content="#f2f4f6">
 <meta name="description" content="양천구청 근처 식당을 고르고, 같은 곳에 가는 동기와 함께 점심 먹으러 가요.">
 <meta property="og:type" content="website">
@@ -73,7 +73,7 @@
         <div class="mt-4 flex items-center justify-between border-t border-line pt-4">
           <label for="cheap" class="cursor-pointer">
             <span class="block text-[15px] font-semibold">1만원 이내만 보기</span>
-            <span class="block text-[13px] text-mute">가격 메모가 있는 가게 기준</span>
+            <span class="block text-[13px] text-mute">가격이 적힌 가게 기준</span>
           </label>
           <input type="checkbox" id="cheap" class="switch">
         </div>
@@ -204,12 +204,30 @@
       </div>
 
       <div class="mt-6">
-        <h3 class="text-[15px] font-bold">가격 메모</h3>
-        <p id="sPriceNow" class="mt-1 text-[13px] text-mute"></p>
-        <form id="sPriceForm" class="mt-2.5 flex gap-2">
-          <input type="number" id="sPrice" inputmode="numeric" min="1000" max="100000" step="500" placeholder="대표 메뉴 가격(원)" aria-label="대표 메뉴 가격" class="h-12 min-w-0 flex-1 rounded-xl bg-canvas px-4 text-base placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-          <button type="submit" class="btn-soft h-12 px-5">저장</button>
+        <div class="flex items-center justify-between">
+          <h3 class="text-[15px] font-bold">메뉴 한줄평 <span id="sRevCount" class="font-semibold text-mute"></span></h3>
+          <button type="button" id="sRevToggle" class="cursor-pointer text-[14px] font-semibold text-brand">한줄평 남기기</button>
+        </div>
+        <p id="sRevSummary" class="mt-1 text-[13px] text-mute"></p>
+        <form id="sRevForm" hidden class="mt-3 rounded-2xl bg-canvas p-3.5">
+          <div class="flex gap-2">
+            <input id="sRevMenu" maxlength="20" required placeholder="먹은 메뉴 (예: 제육덮밥)" aria-label="먹은 메뉴" class="h-11 min-w-0 flex-[3] rounded-xl bg-white px-3.5 text-base placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <input id="sRevPrice" type="number" inputmode="numeric" min="1000" max="100000" step="500" placeholder="가격(원)" aria-label="가격(원), 선택" class="h-11 min-w-0 flex-[2] rounded-xl bg-white px-3.5 text-base placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          </div>
+          <div id="sRevTaste" class="taste mt-2.5 grid grid-cols-3 gap-2" role="group" aria-label="맛은 어땠나요">
+            <button type="button" data-taste="good" aria-pressed="false">😋 맛있어요</button>
+            <button type="button" data-taste="ok" aria-pressed="false">🙂 괜찮아요</button>
+            <button type="button" data-taste="meh" aria-pressed="false">😐 아쉬워요</button>
+          </div>
+          <input id="sRevText" maxlength="60" placeholder="한마디 (선택, 예: 양 많고 빨리 나와요)" aria-label="한마디, 선택" class="mt-2.5 h-11 w-full rounded-xl bg-white px-3.5 text-base placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <div class="mt-3 flex gap-2">
+            <button type="button" id="sRevDelete" hidden class="btn-gray h-11 px-4 text-[14px]">삭제</button>
+            <button type="submit" class="btn-brand h-11 flex-1 text-[15px]">저장</button>
+          </div>
+          <p class="mt-2 text-xs text-mute">한 가게에 한줄평은 하나씩이에요. 다시 저장하면 고쳐져요. 가격을 적으면 식권으로 되는지 표시돼요.</p>
         </form>
+        <ul id="sRevList" class="mt-3 space-y-2.5"></ul>
+        <button type="button" id="sRevMore" hidden class="mt-2 w-full cursor-pointer rounded-xl py-2.5 text-[14px] font-semibold text-sub hover:bg-canvas"></button>
       </div>
     </div>
     <div class="border-t border-line/60 bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
