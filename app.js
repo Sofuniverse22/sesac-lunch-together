@@ -123,10 +123,8 @@ function priceTag(id) {
     : `<span class="font-semibold text-brand">${n.toLocaleString()}원 · 식권 OK</span>`;
 }
 const dot = '<span class="text-[#d1d6db]" aria-hidden="true">·</span>';
-// 네이버 지도 장소 검색어: 주소를 넣으면 '주소' 결과가 먼저 떠서 상호가 안 보이므로 상호명 중심으로 검색.
-// 지점명(…점)이 이미 있으면 상호만, 없으면 캠퍼스 옆 랜드마크 '양천구청'을 붙여 근처 가게가 먼저 나오게 함.
-const hasBranch = name => /(점|역점|본점)\)?$/.test(name.replace(/\s+$/, ''));
-const searchName = p => hasBranch(p.name) ? p.name : `양천구청 ${p.name}`;
+// 네이버 지도 장소 검색어는 상호명만 사용. 네이버 지도가 지도 중심(내 위치)을 기준으로 근처 가게를 먼저 보여 줘요.
+const searchName = p => p.name;
 const naverUrl = p => 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
 
 /* 화면 */
