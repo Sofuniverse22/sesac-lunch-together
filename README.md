@@ -22,6 +22,13 @@
 
 설치할 패키지는 없어요.
 
+
+## 디자인 (Tailwind CSS)
+
+- 화면 스타일은 Tailwind CSS v4로 만들어요. 원본은 `src/input.css`이고, `style.css`는 빌드 결과예요.
+- `style.css`를 저장소에 같이 올려 두어서 Vercel은 따로 빌드하지 않고 그대로 보여 줘요.
+- 디자인을 고친 뒤에는 `npm install` 한 번, 그다음 `npm run build:css`로 `style.css`를 다시 만들어 함께 커밋해요. 고치면서 바로 보려면 `npm run watch:css`를 켜 두세요.
+
 ## 로컬에서 시험하기
 
 ```bash

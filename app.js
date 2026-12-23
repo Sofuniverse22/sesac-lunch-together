@@ -2,7 +2,8 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS = ['전체','한식','중식','일식','양식','분식·간편','버거·샐러드'];
-const COLORS = ['#ffc83d','#ffffff','#ff8a5b','#ffe7a3','#f4b6a6','#fff3d6'];
+const COLORS = ['#2563eb','#ffffff','#60a5fa','#eff6ff','#1d4ed8','#dbeafe'];
+const INK = c => (c === '#2563eb' || c === '#1d4ed8') ? '#ffffff' : '#1e3a8a';
 const VOUCHER = 10000;
 const TIMES = (() => { const t = []; for (let m = 11 * 60 + 30; m <= 13 * 60 + 30; m += 10) t.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return t; })();
 const ADJ = ['배고픈','졸린','신난','느긋한','부지런한','수줍은','용감한','다정한','엉뚱한','바쁜','행복한','씩씩한','조용한','명랑한','든든한','배부른','궁금한','날쌘','상냥한','설레는'];
@@ -178,7 +179,7 @@ function fillSheet(id) {
   $('sBadges').innerHTML = `<span class="tag">${esc(p.cat)}</span><span class="tag">도보 약 ${p.walk}분</span>${priceTag(id)}`;
   $('sName').textContent = p.name;
   $('sAddr').textContent = '서울 ' + p.addr;
-  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="${e.name === prefs.name ? 'me' : ''}">${esc(e.name)}${e.time ? ' ' + esc(e.time) : ''}</span>`).join('') : '<span class="muted" style="background:none;padding:0">아직 없어요. 첫 번째로 가 보세요.</span>';
+  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="${e.name === prefs.name ? 'me' : ''}">${esc(e.name)}${e.time ? ' ' + esc(e.time) : ''}</span>`).join('') : '<span class="muted bg-transparent p-0">아직 없어요. 첫 번째로 가 보세요.</span>';
   $('sTimes').innerHTML = TIMES.map(t => `<button type="button" data-time="${t}" aria-pressed="${t === sheetTime}">${t}</button>`).join('');
   const join = $('sJoin');
   join.classList.toggle('leave', !!(mine && me.time === sheetTime));
@@ -269,7 +270,7 @@ function drawWheel() {
   if (cv.width !== Math.round(r * dpr)) cv.width = cv.height = Math.round(r * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r, r);
   const p = filtered(), c = r / 2, rad = c - 6;
-  ctx.beginPath(); ctx.arc(c, c, rad + 4, 0, Math.PI * 2); ctx.fillStyle = '#1d1310'; ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, rad + 4, 0, Math.PI * 2); ctx.fillStyle = '#1e40af'; ctx.fill();
   if (p.length) {
     const seg = Math.PI * 2 / p.length, fs = Math.max(9, Math.min(15, r / 26, seg * rad * 0.55));
     p.forEach((it, i) => {
@@ -277,14 +278,14 @@ function drawWheel() {
       ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, rad, a0, a0 + seg); ctx.closePath();
       ctx.fillStyle = COLORS[i % COLORS.length]; ctx.fill();
       ctx.save(); ctx.translate(c, c); ctx.rotate(a0 + seg / 2);
-      ctx.fillStyle = '#1d1310'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = INK(COLORS[i % COLORS.length]); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       ctx.font = '700 ' + fs + 'px "Noto Sans KR", sans-serif';
       let t = it.name; while (ctx.measureText(t).width > rad - r * 0.14 && t.length > 2) t = t.slice(0, -2) + '…';
       ctx.fillText(t, rad - 10, 0); ctx.restore();
     });
   }
-  ctx.beginPath(); ctx.arc(c, c, r * 0.08, 0, Math.PI * 2); ctx.fillStyle = '#e8452c'; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#1d1310'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(c, c, r * 0.08, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#1e40af'; ctx.stroke();
 }
 const wheelObserver = new ResizeObserver(drawWheel); wheelObserver.observe(cv);
 $('spinBtn').addEventListener('click', () => {
