@@ -51,6 +51,8 @@ http://localhost:3000 을 열면 돼요. 이때는 메모리에 저장해서 서
 
 요금제와 무료 한도는 가입할 때 Upstash·Vercel 화면에서 확인해 주세요.
 
+현재 상태(2026-12-23): 운영 주소 https://sesac-lunch-together.vercel.app 에 Upstash for Redis를 연결했어요. 앞으로 새싹용 앱도 같은 순서(GitHub `sesac-앱이름` 비공개 저장소 → Vercel → Upstash)로 만들어요.
+
 ## 알아둘 점
 
 - 리뷰를 앱 안에 직접 띄우지 않고 지도 앱 검색으로 넘기는 방식이에요. 네이버·카카오가 리뷰를 다른 사이트에 넣을 수 있게 열어 두었는지는 확인이 필요해요.
