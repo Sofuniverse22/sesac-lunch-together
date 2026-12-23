@@ -18,7 +18,7 @@
       <p class="lead">가게를 고르면 같은 곳에 가는 동기가 보여요.</p>
     </div>
     <div class="hero-side">
-      <button type="button" class="me-chip" id="meChip" aria-label="닉네임 바꾸기">닉네임 정하기</button>
+      <button type="button" class="me-chip" id="meChip" aria-label="닉네임 바꾸기"></button>
       <button type="button" class="link-chip" id="share">방 링크 복사</button>
     </div>
   </div>
@@ -113,10 +113,14 @@
 
 <div class="sheet-bg" id="nameBg" hidden>
   <form class="sheet small-sheet" id="nameForm" role="dialog" aria-modal="true" aria-labelledby="nTitle">
-    <h2 id="nTitle">닉네임을 정해 주세요</h2>
-    <p class="muted">동기들에게 이 이름으로 보여요. 하루에 같은 닉네임은 한 명만 쓸 수 있어요.</p>
-    <input type="text" id="nameInput" maxlength="12" placeholder="예: 영현" autocomplete="nickname" aria-label="닉네임">
-    <button type="submit" class="big wide">시작하기</button>
+    <button type="button" class="x" id="nameClose" aria-label="닫기">닫기</button>
+    <h2 id="nTitle">닉네임 바꾸기</h2>
+    <p class="muted">동기들에게 이 이름으로 보여요. 랜덤으로 다시 뽑거나 직접 적어도 돼요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.</p>
+    <div class="name-row">
+      <input type="text" id="nameInput" maxlength="12" autocomplete="off" aria-label="닉네임">
+      <button type="button" id="reroll" class="reroll">다시 뽑기</button>
+    </div>
+    <button type="submit" class="big wide">이 닉네임으로 할게요</button>
   </form>
 </div>
 

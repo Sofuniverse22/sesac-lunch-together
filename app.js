@@ -5,6 +5,10 @@ const CATS = ['전체','한식','중식','일식','양식','분식·간편','버
 const COLORS = ['#ffc83d','#ffffff','#ff8a5b','#ffe7a3','#f4b6a6','#fff3d6'];
 const VOUCHER = 10000;
 const TIMES = (() => { const t = []; for (let m = 11 * 60 + 30; m <= 13 * 60 + 30; m += 10) t.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return t; })();
+const ADJ = ['배고픈','졸린','신난','느긋한','부지런한','수줍은','용감한','다정한','엉뚱한','바쁜','행복한','씩씩한','조용한','명랑한','든든한','배부른','궁금한','날쌘','상냥한','설레는'];
+const NOUN = ['수달','판다','고양이','강아지','다람쥐','펭귄','햄스터','코알라','부엉이','고래','여우','토끼','거북이','알파카','오리','고슴도치','너구리','미어캣','두더지','물개'];
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+const randomName = (not) => { let n; do { n = pickOne(ADJ) + ' ' + pickOne(NOUN); } while (n === not); return n; };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* 방, 기기, 내 설정 */
@@ -17,11 +21,14 @@ let token = ls.get('lt-token', '');
 if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
 const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
 const savePrefs = () => ls.set('lt-prefs', prefs);
+let firstVisit = false;
+if (!prefs.name) { prefs.name = randomName(); firstVisit = true; savePrefs(); }
 
 let places = [];
 let board = { entries: [], prices: {}, date: '' };
 let mode = 'server'; // server | preview
 let query = '';
+let dupName = false;
 let serverOk = false; // 서버가 한 번이라도 답하면 미리보기로 넘어가지 않음
 
 /* 미리보기: 서버가 없을 때 이 브라우저 안에서만 저장 */
@@ -73,7 +80,7 @@ async function refresh() {
 }
 async function send(body, okText) {
   try { board = await api('POST', body); if (okText) toast(okText); }
-  catch (e) { toast(e.message); return false; }
+  catch (e) { dupName = /닉네임/.test(e.message); toast(e.message); return false; }
   storeBanner(); render(); return true;
 }
 
@@ -111,7 +118,7 @@ const kakaoUrl = p => 'https://map.kakao.com/?q=' + encodeURIComponent(searchNam
 /* 화면 */
 function render() {
   const me = myEntry();
-  $('meChip').textContent = prefs.name ? `${prefs.name}님` : '닉네임 정하기';
+  $('meChip').textContent = prefs.name;
   $('date').textContent = board.date ? board.date.slice(5).replace('-', '월 ') + '일' : '';
   $('walkv').textContent = prefs.walk;
 
@@ -146,8 +153,8 @@ function render() {
     bar.innerHTML = `<span class="txt"><b>${esc(p.name)}</b>${me.time ? ' · ' + esc(me.time) + ' 출발' : ''}${with_ > 0 ? ` · ${with_}명과 함께` : ' · 아직 혼자예요'}</span>
       <span class="acts"><button type="button" data-open="${esc(p.id)}">바꾸기</button><button type="button" data-act="leave">취소</button></span>`;
   } else {
-    bar.innerHTML = `<span class="txt">${prefs.name ? `${esc(prefs.name)}님, 오늘은 어디 갈까요?` : '닉네임을 정하고 시작해요'}</span>
-      <span class="acts"><button type="button" class="primary" data-act="${prefs.name ? 'gospin' : 'name'}">${prefs.name ? '룰렛 돌리기' : '닉네임 정하기'}</button></span>`;
+    bar.innerHTML = `<span class="txt">${esc(prefs.name)}님, 오늘은 어디 갈까요?</span>
+      <span class="acts"><button type="button" class="primary" data-act="gospin">룰렛 돌리기</button></span>`;
   }
   drawWheel();
   if (openId) fillSheet(openId);
@@ -195,16 +202,26 @@ function closeSheet() {
   lastFocus?.focus?.();
 }
 
-/* 닉네임 */
-function openName() { $('nameInput').value = prefs.name; $('nameBg').hidden = false; $('nameInput').focus(); }
-$('nameForm').addEventListener('submit', e => {
+/* 닉네임: 처음엔 랜덤으로 정하고, 언제든 바꿀 수 있음 */
+function openName(suggest) {
+  $('nameInput').value = suggest || prefs.name; $('nameBg').hidden = false; $('nameInput').focus(); $('nameInput').select();
+}
+const closeName = () => { $('nameBg').hidden = true; };
+$('reroll').addEventListener('click', () => { $('nameInput').value = randomName($('nameInput').value); });
+$('nameClose').addEventListener('click', closeName);
+$('nameBg').addEventListener('click', e => { if (e.target === $('nameBg')) closeName(); });
+$('nameForm').addEventListener('submit', async e => {
   e.preventDefault();
   const v = $('nameInput').value.replace(/[<>]/g, '').trim().slice(0, 12);
   if (!v) { $('nameInput').focus(); return; }
-  const was = myEntry();
-  prefs.name = v; savePrefs(); $('nameBg').hidden = true;
-  if (was && was.name !== v) send({ action: 'join', name: v, placeId: was.placeId, time: was.time });
-  toast(`${v}님, 반가워요`); render();
+  if (v === prefs.name) { closeName(); return; }
+  const was = myEntry(), old = prefs.name;
+  prefs.name = v; savePrefs();
+  if (was) {
+    const ok = await send({ action: 'join', name: v, placeId: was.placeId, time: was.time });
+    if (!ok) { prefs.name = old; savePrefs(); render(); return; } // 같은 닉네임이 있으면 그대로 둠
+  }
+  closeName(); toast(`이제 ${v}님이에요`); render();
 });
 
 /* 클릭 */
@@ -216,17 +233,16 @@ document.addEventListener('click', e => {
   if (b.dataset.time) { sheetTime = b.dataset.time; prefs.time = sheetTime; savePrefs(); fillSheet(openId); return; }
   const act = b.dataset.act;
   if (act === 'leave') send({ action: 'leave' }, '오늘 선택을 취소했어요');
-  if (act === 'name') openName();
-  if (act === 'gospin') { setTab('spin'); document.querySelector('[data-panel="spin"]').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+    if (act === 'gospin') { setTab('spin'); document.querySelector('[data-panel="spin"]').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sheetBg').hidden) closeSheet(); else if (!$('nameBg').hidden && prefs.name) $('nameBg').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
 $('sJoin').addEventListener('click', async () => {
-  if (!prefs.name) { openName(); return; }
   const p = placeById(openId);
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
   if (await send({ action: 'join', name: prefs.name, placeId: openId, time: sheetTime }, `${p.name}, ${sheetTime} 출발로 정했어요`)) closeSheet();
+  else if (dupName) openName(randomName(prefs.name));
 });
 $('sPriceForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -234,7 +250,7 @@ $('sPriceForm').addEventListener('submit', e => {
   if (!(v >= 1000 && v <= 100000)) { toast('가격은 1,000원에서 100,000원 사이로 적어 주세요'); return; }
   send({ action: 'price', placeId: openId, price: v, name: prefs.name }, '가격 메모를 남겼어요').then(ok => { if (ok) $('sPrice').value = ''; });
 });
-$('meChip').addEventListener('click', openName);
+$('meChip').addEventListener('click', () => openName());
 $('share').addEventListener('click', () => {
   const url = location.origin + location.pathname + '?room=' + encodeURIComponent(room);
   navigator.clipboard.writeText(url).then(() => toast('방 링크를 복사했어요. 단톡방에 붙여 넣으세요')).catch(() => toast('복사가 막혔어요. 주소창의 링크를 공유해 주세요'));
@@ -295,7 +311,7 @@ async function start() {
   renderCats(); setTab(prefs.tab || 'find');
   try { places = await (await fetch('places.json')).json(); } catch { setBanner('가게 목록을 불러오지 못했어요. 새로고침해 주세요.'); }
   await refresh();
-  if (!prefs.name) openName();
+  if (firstVisit) toast(`닉네임은 ${prefs.name}(으)로 정했어요. 위에서 바꿀 수 있어요`);
   setInterval(() => { if (document.visibilityState === 'visible' && mode === 'server') refresh(); }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode === 'server') refresh(); });
 }
