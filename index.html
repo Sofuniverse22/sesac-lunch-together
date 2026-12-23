@@ -4,61 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>같이 점심</title>
-<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록에서 여기 갈래요를 누르면 가게별로 모인 사람과 출발 시간이 보이고, 가격 메모를 함께 남기거나 룰렛으로 정할 수 있습니다. 빨간 바탕의 점심 투표판, 점심 모임 앱입니다.">
+<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점을 검색하고 눌러서 상세 창에서 출발 시간을 정해 참여하고, 네이버 지도와 카카오맵으로 리뷰를 보거나 가격 메모를 남기고 룰렛으로 정할 수 있습니다. 빨간 바탕의 점심 모임 앱, 점심 투표판입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="top">
-    <h1>같이 점심</h1>
-    <p class="sub">오늘 갈 가게를 고르면 같은 데 가는 동기가 보여요.</p>
+<header class="hero">
+  <div class="wrap hero-in">
+    <div>
+      <h1>같이 점심</h1>
+      <p class="lead">가게를 고르면 같은 곳에 가는 동기가 보여요.</p>
+    </div>
+    <div class="hero-side">
+      <button type="button" class="me-chip" id="meChip" aria-label="닉네임 바꾸기">닉네임 정하기</button>
+      <button type="button" class="link-chip" id="share">방 링크 복사</button>
+    </div>
   </div>
-  <div class="me">
-    <label>닉네임 <input type="text" id="name" maxlength="12" placeholder="예: 영현" autocomplete="nickname"></label>
-    <label>출발 <select id="time"></select></label>
-    <span class="room">방 <b id="roomName"></b></span>
-  </div>
-  <p class="banner" id="banner" hidden></p>
+  <p class="wrap banner" id="banner" hidden></p>
+  <nav class="wrap tabs" role="tablist" aria-label="화면 선택">
+    <button type="button" role="tab" data-tab="find" aria-selected="true">가게 찾기</button>
+    <button type="button" role="tab" data-tab="today" aria-selected="false">오늘 모임 <span id="tabCount"></span></button>
+    <button type="button" role="tab" data-tab="spin" aria-selected="false">룰렛</button>
+  </nav>
 </header>
 
-<main>
-  <section class="board">
-    <div class="head">
-      <h2>오늘의 점심 모임</h2>
-      <span class="muted" id="date"></span>
+<main class="wrap grid">
+  <section class="panel" id="panel-find" data-panel="find">
+    <div class="search">
+      <input type="search" id="q" placeholder="가게 이름으로 찾기" aria-label="가게 이름으로 찾기">
+      <select id="sort" aria-label="정렬">
+        <option value="near">가까운 순</option>
+        <option value="hot">많이 가는 순</option>
+        <option value="name">이름 순</option>
+      </select>
     </div>
-    <div id="mine" class="mine" hidden></div>
-    <ul id="groups" class="groups"></ul>
-    <p class="muted" id="noGroups">아직 아무도 고르지 않았어요. 오른쪽 목록에서 먼저 골라 보세요.</p>
-
-    <div class="wheelwrap">
-      <h2>못 고르겠으면 룰렛</h2>
-      <p class="muted">오른쪽 목록의 조건에 맞는 가게 중에서 하나를 뽑아요.</p>
-      <div class="wheelbox"><canvas id="wheel" aria-label="점심 룰렛"></canvas><div class="pin" aria-hidden="true"></div></div>
-      <div class="row center">
-        <button type="button" id="spin" class="primary">돌리기</button>
-      </div>
-      <p class="pick" id="pick" aria-live="polite"></p>
-    </div>
-  </section>
-
-  <section class="places">
-    <div class="head">
-      <h2>가게 고르기</h2>
-      <span class="muted" id="count"></span>
-    </div>
-    <div class="filters">
+    <div class="chips" id="cats"></div>
+    <div class="filter-row">
       <label class="walk">걸어서 <b id="walkv">10</b>분 이내 <input type="range" id="walk" min="2" max="12" value="10"></label>
-      <div class="chips" id="cats"></div>
-      <label><input type="checkbox" id="cheap"> 가격 메모가 1만원 이내인 곳만</label>
+      <label class="check"><input type="checkbox" id="cheap"> 1만원 이내만</label>
     </div>
-    <ul id="list" class="list"></ul>
+    <p class="muted" id="count"></p>
+    <ul class="cards" id="list"></ul>
     <p class="note">목록 출처: 제로페이 가맹점 찾기(양천구 목동서로, 음식점 업종 8개), 2026년 12월 23일 조회. 도보 시간은 주소 번호로 어림한 값이에요. 비플 식권이 모든 제로페이 가맹점에서 쓰이는지는 확인이 필요해요.</p>
   </section>
+
+  <aside class="side">
+    <section class="panel" data-panel="today">
+      <div class="head"><h2>오늘 점심 모임</h2><span class="muted" id="date"></span></div>
+      <ul class="groups" id="groups"></ul>
+      <div class="empty" id="noGroups">
+        <p><b>아직 아무도 안 골랐어요.</b></p>
+        <p class="muted">가게를 눌러 첫 모임을 만들어 보세요.</p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="spin">
+      <h2>못 고르겠으면 룰렛</h2>
+      <p class="muted">가게 찾기의 조건에 맞는 곳 중에서 뽑아요.</p>
+      <div class="wheelbox"><canvas id="wheel" aria-label="점심 룰렛"></canvas><div class="pin" aria-hidden="true"></div></div>
+      <div class="center"><button type="button" id="spinBtn" class="big">돌리기</button></div>
+      <div class="pick" id="pick" aria-live="polite"></div>
+    </section>
+  </aside>
 </main>
+
+<div class="mybar" id="mybar"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet-bg" id="sheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sName" id="sheet">
+    <button type="button" class="x" id="sheetClose" aria-label="닫기">닫기</button>
+    <p class="badges" id="sBadges"></p>
+    <h2 id="sName"></h2>
+    <p class="muted" id="sAddr"></p>
+
+    <div class="block" id="sPeopleBox">
+      <h3>오늘 가는 사람</h3>
+      <div class="people" id="sPeople"></div>
+    </div>
+
+    <div class="block">
+      <h3>출발 시간</h3>
+      <div class="times" id="sTimes"></div>
+    </div>
+    <button type="button" class="big wide" id="sJoin">여기로 갈래요</button>
+
+    <div class="block">
+      <h3>리뷰 보기</h3>
+      <div class="maps">
+        <a class="naver" id="sNaver" target="_blank" rel="noopener">네이버 지도에서 보기</a>
+        <a class="kakao" id="sKakao" target="_blank" rel="noopener">카카오맵에서 보기</a>
+      </div>
+      <p class="muted small">새 창에서 가게 이름으로 검색해요. 지점이 여러 개면 주소를 보고 골라 주세요.</p>
+    </div>
+
+    <div class="block">
+      <h3>가격 메모</h3>
+      <p class="muted small" id="sPriceNow"></p>
+      <form class="price" id="sPriceForm">
+        <input type="number" id="sPrice" inputmode="numeric" min="1000" max="100000" step="500" placeholder="대표 메뉴 가격(원)" aria-label="대표 메뉴 가격">
+        <button type="submit">저장</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-bg" id="nameBg" hidden>
+  <form class="sheet small-sheet" id="nameForm" role="dialog" aria-modal="true" aria-labelledby="nTitle">
+    <h2 id="nTitle">닉네임을 정해 주세요</h2>
+    <p class="muted">동기들에게 이 이름으로 보여요. 하루에 같은 닉네임은 한 명만 쓸 수 있어요.</p>
+    <input type="text" id="nameInput" maxlength="12" placeholder="예: 영현" autocomplete="nickname" aria-label="닉네임">
+    <button type="submit" class="big wide">시작하기</button>
+  </form>
+</div>
 
 <script src="app.js"></script>
 </body>
