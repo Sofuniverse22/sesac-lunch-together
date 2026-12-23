@@ -19,7 +19,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
       - run: npx playwright install --with-deps chromium
       - run: npm run shots
       - name: 바뀐 스크린샷 올리기
