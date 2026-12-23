@@ -1,8 +1,10 @@
 // GET  /api/board?room=sesac3          오늘의 점심 모임 현황
 // POST /api/board  {room, action, ...}  join | leave | review | unreview | price | naver
 //                                       chat | say | unsay  (모임 채팅: 같은 가게에 가는 사람만)
+//                                       track  (이용 기록: 방문, 가게 보기, 룰렛)
 import { hgetall, hset, hdel, hlen, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
+import { record } from '../lib/stats.js';
 
 const ROOM_RE = /^[a-z0-9-]{3,24}$/;
 const TWO_DAYS = 60 * 60 * 48;
@@ -10,6 +12,7 @@ const NINETY_DAYS = 60 * 60 * 24 * 90;
 const ONE_YEAR = 60 * 60 * 24 * 365;
 const REVIEW_MAX_PER_PLACE = 30;
 const CHAT_MAX = 200; // 모임 하나에 하루 최대 메시지 수
+const TRACKABLE = new Set(['visit', 'open', 'spin']); // 화면에서 보내는 이용 기록. 나머지는 서버가 직접 남김
 const TASTES = new Set(['good', 'ok', 'meh']);
 const NAVER_KEY = 'lunch:naver'; // 가게별 네이버 플레이스 번호 (방과 상관없이 공유)
 
@@ -88,6 +91,15 @@ export default async function handler(req, res) {
     const token = String(q.token || '');
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(token)) return res.status(400).json({ error: '기기 정보가 없어요. 새로고침해 주세요.' });
     const key = `lunch:${room}:${todayKST()}`;
+    // 이용 기록: 측정에서 뺀 기기는 남기지 않음. 어떤 행동이든 방문으로도 셈
+    const nostat = q.nostat === true;
+    const count = async (...marks) => { if (!nostat) await record(room, todayKST(), [['visit', token], ...marks]); };
+
+    if (q.action === 'track') {
+      if (!TRACKABLE.has(q.event)) return res.status(400).json({ error: '알 수 없는 기록이에요.' });
+      await count([q.event, token]);
+      return res.status(200).json({ ok: true });
+    }
 
     if (q.action === 'join') {
       const name = cleanName(q.name);
@@ -96,7 +108,10 @@ export default async function handler(req, res) {
       const current = await hgetall(key);
       const taken = Object.entries(current).find(([t, v]) => { try { return t !== token && JSON.parse(v).name === name; } catch { return false; } });
       if (taken) return res.status(409).json({ error: '오늘 이미 같은 닉네임이 있어요. 다른 닉네임을 써 주세요.' });
-      await hset(key, token, JSON.stringify({ name, placeId: q.placeId, time: cleanTime(q.time), at: Date.now() }), TWO_DAYS);
+      await hset(key, token, JSON.stringify({ name, placeId: q.placeId, time: cleanTime(q.time), at: Date.now(), ...(nostat && { nostat }) }), TWO_DAYS);
+      // 같은 가게에 이미 가기로 한 사람이 있으면 양쪽 다 "2명 이상 모임"으로 셈
+      const mates = Object.entries(current).filter(([t, v]) => { try { const e = JSON.parse(v); return t !== token && e.placeId === q.placeId && !e.nostat; } catch { return false; } }).map(([t]) => t);
+      await count(['open', token], ['join', token], ...(mates.length ? [['match', token], ...mates.map(t => ['match', t])] : []));
     } else if (q.action === 'leave') {
       await hdel(key, token);
     } else if (q.action === 'chat' || q.action === 'say' || q.action === 'unsay') {
@@ -111,6 +126,7 @@ export default async function handler(req, res) {
         if ((await hlen(ckey)) >= CHAT_MAX) return res.status(429).json({ error: '오늘 이 모임 채팅이 가득 찼어요.' });
         const at = Date.now(), id = at.toString(36) + Math.random().toString(36).slice(2, 7);
         await hset(ckey, id, JSON.stringify({ id, token, name: me.name, text, at }), TWO_DAYS);
+        await count(['say', token]);
       } else if (q.action === 'unsay') {
         const id = String(q.id || '');
         const all = await hgetall(ckey);
@@ -136,6 +152,7 @@ export default async function handler(req, res) {
         .sort((a, b) => b[1] - a[1]);
       for (const [f] of others.slice(REVIEW_MAX_PER_PLACE - 1)) await hdel(rkey, f); // 오래된 것부터 정리
       await hset(rkey, field, JSON.stringify({ placeId: q.placeId, name: cleanName(q.name) || '익명', menu, price, taste, text, at: Date.now() }), ONE_YEAR);
+      await count(['open', token], ['review', token]);
     } else if (q.action === 'unreview') {
       if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
       await hdel(`lunch:${room}:reviews`, `${q.placeId}:${token}`);
