@@ -123,8 +123,10 @@ function priceTag(id) {
     : `<span class="font-semibold text-brand">${n.toLocaleString()}원 · 식권 OK</span>`;
 }
 const dot = '<span class="text-[#d1d6db]" aria-hidden="true">·</span>';
-// 같은 이름의 다른 지점이 먼저 나오지 않도록 도로명 주소(번지까지)와 가게 이름을 함께 검색
-const searchName = p => `${p.addr.replace(/^양천구\s*/, '')} ${p.name}`;
+// 네이버 지도 장소 검색어: 주소를 넣으면 '주소' 결과가 먼저 떠서 상호가 안 보이므로 상호명 중심으로 검색.
+// 지점명(…점)이 이미 있으면 상호만, 없으면 캠퍼스 옆 랜드마크 '양천구청'을 붙여 근처 가게가 먼저 나오게 함.
+const hasBranch = name => /(점|역점|본점)\)?$/.test(name.replace(/\s+$/, ''));
+const searchName = p => hasBranch(p.name) ? p.name : `양천구청 ${p.name}`;
 const naverUrl = p => 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
 
 /* 화면 */
