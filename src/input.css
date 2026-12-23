@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @source "../index.html";
 @source "../app.js";
+@source "../stats.html";
+@source "../stats.js";
 
 @theme {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;

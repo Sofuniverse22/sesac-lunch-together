@@ -33,6 +33,7 @@ const ls = {
 };
 let token = ls.get('lt-token', '');
 if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
+const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
 const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
 const savePrefs = () => ls.set('lt-prefs', prefs);
 let firstVisit = false;
@@ -81,12 +82,23 @@ const preview = {
 async function api(method, body) {
   if (mode === 'preview') return method === 'GET' ? preview.get() : preview.post(body);
   const res = await fetch(method === 'GET' ? `/api/board?room=${encodeURIComponent(room)}` : '/api/board',
-    method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+    method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, nostat, ...body }) });
   const data = await res.json().catch(() => null);
   if (!data) throw Object.assign(new Error('no api'), { noApi: true });
   if (!res.ok) throw Object.assign(new Error(data.error || '요청을 처리하지 못했어요.'), { server: true });
   serverOk = true;
   return data;
+}
+
+/* 이용 기록: 기기마다 하루에 행동별로 한 번만 보냄. 실패해도 화면에는 알리지 않음 */
+async function track(event) {
+  if (mode !== 'server' || nostat) return;
+  const day = `${room}:${todayKST()}`, saved = ls.get('lt-tracked', null);
+  const done = saved?.day === day ? saved.done : [];
+  if (done.includes(event)) return;
+  ls.set('lt-tracked', { day, done: [...done, event] });
+  try { await api('POST', { action: 'track', event }); }
+  catch { const now = ls.get('lt-tracked', null); if (now?.day === day) ls.set('lt-tracked', { day, done: now.done.filter(e => e !== event) }); }
 }
 
 function setBanner(t) { $('banner').hidden = !t; $('banner').textContent = t || ''; }
@@ -103,6 +115,7 @@ async function refresh() {
     if (!e.server && !serverOk) { mode = 'preview'; board = await preview.get(); }
     else toast(e.server ? e.message : '연결이 잠시 끊겼어요. 곧 다시 불러올게요');
   }
+  if (serverOk && document.visibilityState === 'visible') track('visit');
   const sig = JSON.stringify(board) + (prefs.name || '');
   if (sig === lastBoard) return; // 바뀐 게 없으면 다시 그리지 않음 (누르던 버튼이 사라지지 않게)
   lastBoard = sig;
@@ -313,7 +326,7 @@ function openRevForm(open) {
   } else fillReviews(openId);
 }
 function openSheet(id) {
-  openId = id; lastFocus = document.activeElement;
+  openId = id; lastFocus = document.activeElement; track('open');
   const me = myEntry(); sheetTime = me && me.placeId === id && me.time ? me.time : prefs.time;
   revAll = false; $('sRevForm').hidden = true; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
   fillSheet(id);
@@ -425,7 +438,7 @@ $('cheap').addEventListener('change', e => { prefs.cheap = e.target.checked; sav
 let chatId = null, chatTimer = null, chatLast = null;
 async function chatApi(body) {
   if (mode === 'preview') return preview.post(body);
-  const res = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, ...body }) });
+  const res = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, nostat, ...body }) });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new Error(data?.error || '채팅을 불러오지 못했어요.');
   return data;
@@ -519,7 +532,7 @@ function drawWheel() {
 const wheelObserver = new ResizeObserver(drawWheel); wheelObserver.observe(cv);
 $('spinBtn').addEventListener('click', () => {
   const p = filtered(); if (spinning || !p.length) { if (!p.length) toast('조건에 맞는 가게가 없어요'); return; }
-  spinning = true; $('spinBtn').disabled = true; $('pick').textContent = '두구두구…';
+  track('spin'); spinning = true; $('spinBtn').disabled = true; $('pick').textContent = '두구두구…';
   const seg = Math.PI * 2 / p.length, idx = Math.floor(Math.random() * p.length);
   const target = -(idx * seg + seg / 2) + (Math.random() - 0.5) * seg * 0.7;
   let delta = target - (angle % (Math.PI * 2)); while (delta < 0) delta += Math.PI * 2;

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>같이 점심 이용 기록</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="mx-auto min-h-dvh max-w-[480px] px-5 pt-6 pb-12">
+  <a href="./" id="home" class="text-[13px] font-semibold text-brand-dark hover:underline">같이 점심으로 가기</a>
+  <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">이용 기록</h1>
+  <p id="sub" class="mt-1.5 text-[15px] text-sub"></p>
+  <p id="msg" role="status" hidden class="mt-4 rounded-2xl bg-white px-4 py-3 text-[14px] leading-relaxed text-ink"></p>
+
+  <form id="keyForm" hidden class="mt-4 rounded-3xl bg-white p-5">
+    <label for="keyInput" class="block text-[15px] font-semibold">통계 열쇠</label>
+    <p class="mt-1 text-[13px] leading-relaxed text-sub">Vercel 환경 변수 STATS_KEY에 넣은 값이에요. 이 브라우저에만 저장해요.</p>
+    <input type="password" id="keyInput" autocomplete="current-password" required class="mt-3 h-12 w-full rounded-2xl bg-canvas px-4 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+    <button type="submit" class="btn-brand mt-3 h-12 w-full text-[16px]">기록 보기</button>
+  </form>
+
+  <div id="body" hidden>
+    <div id="periods" class="mt-5 flex gap-2" role="group" aria-label="기간">
+      <button type="button" class="chip" data-days="7">7일</button>
+      <button type="button" class="chip" data-days="28">28일</button>
+      <button type="button" class="chip" data-days="90">90일</button>
+      <button type="button" class="chip" data-days="180">180일</button>
+    </div>
+
+    <div id="result">
+      <section class="mt-4 rounded-3xl bg-white p-5">
+        <h2 class="text-[17px] font-bold">방문에서 모임까지</h2>
+        <p class="mt-1 text-[13px] text-sub">기간 안에 한 번이라도 한 기기 수, 괄호는 방문 대비</p>
+        <ul id="funnel" class="mt-4 space-y-3.5"></ul>
+      </section>
+
+      <section class="mt-4 rounded-3xl bg-white p-5">
+        <h2 class="text-[17px] font-bold">다른 행동</h2>
+        <dl id="others" class="mt-3 divide-y divide-line"></dl>
+      </section>
+
+      <section class="mt-4 rounded-3xl bg-white p-5">
+        <h2 class="text-[17px] font-bold">날짜별 방문 기기</h2>
+        <p id="tip" aria-live="polite" class="mt-1 min-h-5 text-[13px] text-sub"></p>
+        <div class="relative mt-3 h-36 border-b border-line">
+          <span id="max" class="absolute -top-2 left-0 text-[12px] text-sub"></span>
+          <div id="chart" class="absolute inset-0 flex items-end justify-center gap-[2px] pt-4"></div>
+        </div>
+        <div class="mt-1.5 flex justify-between text-[12px] text-sub"><span id="from"></span><span id="to"></span></div>
+      </section>
+
+      <section class="mt-4 rounded-3xl bg-white p-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[17px] font-bold">날짜별 표</h2>
+          <button type="button" id="csv" class="btn-soft h-9 px-3.5 text-[13px]">CSV 받기</button>
+        </div>
+        <div class="mt-3 max-h-96 overflow-auto" tabindex="0" role="region" aria-label="날짜별 표">
+          <table class="w-full text-right text-[13px] whitespace-nowrap tabular-nums">
+            <thead id="thead" class="sticky top-0 bg-white text-sub"></thead>
+            <tbody id="tbody" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="mt-4 rounded-3xl bg-white p-5">
+      <div class="flex items-center justify-between gap-4">
+        <label for="nostat" class="cursor-pointer">
+          <span class="block text-[15px] font-semibold">이 기기는 측정에서 빼기</span>
+          <span class="mt-0.5 block text-[13px] leading-relaxed text-sub">만든 사람의 방문이 섞이지 않게 해요. 켠 뒤부터 적용되고, 앱을 새로 열어야 해요.</span>
+        </label>
+        <input type="checkbox" id="nostat" class="switch">
+      </div>
+      <button type="button" id="forget" class="btn-gray mt-4 h-11 w-full text-[14px]">이 브라우저에서 열쇠 지우기</button>
+    </section>
+  </div>
+</main>
+<script src="stats.js"></script>
+</body>
+</html>
