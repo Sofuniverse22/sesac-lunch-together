@@ -73,9 +73,7 @@ async function api(method, body) {
 
 function setBanner(t) { $('banner').hidden = !t; $('banner').textContent = t || ''; }
 function storeBanner() {
-  if (mode === 'preview') setBanner('미리보기 모드예요. 기록은 이 브라우저에만 저장되고, 배포하면 동기들과 함께 보여요.');
-  else if (board.store === 'memory') setBanner('저장소가 아직 연결되지 않아 서버가 다시 켜지면 기록이 사라질 수 있어요.');
-  else setBanner('');
+  setBanner('');
 }
 let toastTimer;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
