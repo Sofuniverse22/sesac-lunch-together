@@ -301,9 +301,9 @@ $('cheap').addEventListener('change', e => { prefs.cheap = e.target.checked; sav
 const cv = $('wheel'), ctx = cv.getContext('2d');
 let angle = 0, spinning = false;
 function drawWheel() {
-  const r = cv.clientWidth, dpr = devicePixelRatio || 1;
+  const r = Math.min(cv.clientWidth, cv.clientHeight || cv.clientWidth), dpr = devicePixelRatio || 1;
   if (!r) return;
-  if (cv.width !== Math.round(r * dpr)) cv.width = cv.height = Math.round(r * dpr);
+  const px = Math.round(r * dpr); if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r, r);
   const p = filtered(), c = r / 2, rad = c - 6;
   ctx.beginPath(); ctx.arc(c, c, rad + 4, 0, Math.PI * 2); ctx.fillStyle = '#e5e8eb'; ctx.fill();
