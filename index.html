@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>같이 점심</title>
-<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 모바일 앱 스타일 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록을 검색하고, 가게를 눌러 출발 시간을 정해 참여하고, 네이버 지도와 카카오맵으로 리뷰를 보거나 가격 메모를 남기고, 룰렛으로 정할 수 있습니다. 흰색과 파란색, 아래 탭 바가 있는 점심 모임 앱입니다.">
+<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 모바일 앱 스타일 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록을 검색하고, 가게를 눌러 출발 시간을 정해 참여하고, 네이버 지도로 리뷰를 보거나 가격 메모를 남기고, 룰렛으로 정할 수 있습니다. 흰색과 파란색, 아래 탭 바가 있는 점심 모임 앱입니다.">
 <meta name="theme-color" content="#f2f4f6">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="style.css">
@@ -170,20 +170,15 @@
 
       <div class="mt-6">
         <h3 class="text-[15px] font-bold">리뷰 보기</h3>
-        <div class="mt-2.5 overflow-hidden rounded-2xl bg-canvas">
-          <a id="sNaver" target="_blank" rel="noopener" class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-line/60">
-            <span class="grid size-8 place-items-center rounded-lg bg-[#03c75a] text-sm font-black text-white" aria-hidden="true">N</span>
-            <span class="flex-1 text-[15px] font-semibold">네이버 지도에서 보기</span>
-            <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
-          </a>
-          <div class="mx-4 h-px bg-line"></div>
-          <a id="sKakao" target="_blank" rel="noopener" class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-line/60">
-            <span class="grid size-8 place-items-center rounded-lg bg-[#fee500] text-sm font-black text-[#191919]" aria-hidden="true">K</span>
-            <span class="flex-1 text-[15px] font-semibold">카카오맵에서 보기</span>
-            <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
-          </a>
-        </div>
-        <p class="mt-2 text-xs text-mute">새 창에서 가게 이름으로 검색해요. 지점이 여러 개면 주소를 보고 골라 주세요.</p>
+        <a id="sNaver" target="_blank" rel="noopener" class="mt-2.5 flex items-center gap-3 rounded-2xl bg-canvas px-4 py-3.5 transition hover:bg-line/60">
+          <span class="grid size-9 place-items-center rounded-xl bg-[#03c75a] text-sm font-black text-white" aria-hidden="true">N</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-[15px] font-semibold">네이버 지도에서 리뷰 보기</span>
+            <span id="sQuery" class="block truncate text-[12px] text-mute"></span>
+          </span>
+          <svg class="size-5 shrink-0 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+        <p class="mt-2 text-xs text-mute">가게 주소와 이름을 함께 검색해서, 같은 이름의 다른 지점 대신 캠퍼스 근처 가게가 먼저 나오게 했어요.</p>
       </div>
 
       <div class="mt-6">

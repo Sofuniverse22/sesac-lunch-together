@@ -123,9 +123,9 @@ function priceTag(id) {
     : `<span class="font-semibold text-brand">${n.toLocaleString()}원 · 식권 OK</span>`;
 }
 const dot = '<span class="text-[#d1d6db]" aria-hidden="true">·</span>';
-const searchName = p => '양천구 ' + p.name;
+// 같은 이름의 다른 지점이 먼저 나오지 않도록 도로명 주소(번지까지)와 가게 이름을 함께 검색
+const searchName = p => `${p.addr.replace(/^양천구\s*/, '')} ${p.name}`;
 const naverUrl = p => 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
-const kakaoUrl = p => 'https://map.kakao.com/?q=' + encodeURIComponent(searchName(p));
 
 /* 화면 */
 function render() {
@@ -222,7 +222,7 @@ function fillSheet(id) {
   join.textContent = mine ? (me.time === sheetTime ? '여기 가는 중 · 취소하기' : `${sheetTime} 출발로 바꾸기`) : (me ? '이 가게로 바꾸기' : '여기로 갈래요');
   join.dataset.mode = mine && me.time === sheetTime ? 'leave' : 'join';
   $('sNaver').href = naverUrl(p);
-  $('sKakao').href = kakaoUrl(p);
+  $('sQuery').textContent = `"${searchName(p)}" 검색`;
   const pr = board.prices?.[id];
   $('sPriceNow').textContent = pr ? `${pr.by}님이 남긴 메모: ${pr.price.toLocaleString()}원` : '아직 메모가 없어요. 대표 메뉴 가격을 남기면 다른 동기에게도 보여요.';
 }
