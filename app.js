@@ -2,14 +2,22 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS = ['전체','한식','중식','일식','양식','분식·간편','버거·샐러드'];
-const COLORS = ['#2563eb','#ffffff','#60a5fa','#eff6ff','#1d4ed8','#dbeafe'];
-const INK = c => (c === '#2563eb' || c === '#1d4ed8') ? '#ffffff' : '#1e3a8a';
+const COLORS = ['#3182f6','#e8f3ff','#1b64da','#ffffff','#64a8ff','#d6e9ff'];
+const INK = c => ['#3182f6','#1b64da','#64a8ff'].includes(c) ? '#ffffff' : '#1b64da';
 const VOUCHER = 10000;
+const EMOJI = {'한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식·간편':'🍙','버거·샐러드':'🍔'};
+const AVC = ['#3182f6','#1b64da','#4b96fb','#2a6fdb','#5aa2ff','#1957c2'];
+function avatar(name, cls = 'size-8 text-[13px]') {
+  const h = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const ch = String(name).trim()[0] || '?';
+  return `<span class="grid ${cls} shrink-0 place-items-center rounded-full font-bold text-white ring-2 ring-white" style="background:${AVC[h % AVC.length]}">${esc(ch)}</span>`;
+}
+const chevron = '<svg class="size-5 shrink-0 text-[#c4cad1]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const TIMES = (() => { const t = []; for (let m = 11 * 60 + 30; m <= 13 * 60 + 30; m += 10) t.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return t; })();
-const ADJ = ['배고픈','졸린','신난','느긋한','부지런한','수줍은','용감한','다정한','엉뚱한','바쁜','행복한','씩씩한','조용한','명랑한','든든한','배부른','궁금한','날쌘','상냥한','설레는'];
-const NOUN = ['수달','판다','고양이','강아지','다람쥐','펭귄','햄스터','코알라','부엉이','고래','여우','토끼','거북이','알파카','오리','고슴도치','너구리','미어캣','두더지','물개'];
+const ADJ = ['상냥한','춤추는','유쾌한','졸린','수줍은','서핑하는','쇼핑하는','달리는','근엄한','고독한','진지한','배고픈','신난','느긋한','용감한','엉뚱한','산책하는','노래하는','꾸벅이는','씩씩한','반짝이는','설레는','낮잠자는','굉장한','춤추던','명랑한','뒹구는','깜짝놀란'];
+const FOOD = ['치즈김밥','김치찌개','계란말이','떡볶이','탕수육','된장찌개','마라샹궈','볶음밥','칼국수','순두부','비빔밥','돈까스','제육볶음','쌀국수','짜장면','짬뽕','군만두','우동','라멘','냉면','오므라이스','부대찌개','치킨무','주먹밥','핫도그','샐러드','햄버거','순대','소룡포','잔치국수'];
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
-const randomName = (not) => { let n; do { n = pickOne(ADJ) + ' ' + pickOne(NOUN); } while (n === not); return n; };
+const randomName = (not) => { let n; do { n = pickOne(ADJ) + pickOne(FOOD); } while (n === not); return n; };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* 방, 기기, 내 설정 */
@@ -110,8 +118,11 @@ function groups() {
 function priceTag(id) {
   const n = priceOf(id);
   if (n == null) return '';
-  return n > VOUCHER ? `<span class="tag over">${n.toLocaleString()}원 · ${(n - VOUCHER).toLocaleString()}원 더 내요</span>` : `<span class="tag ok">${n.toLocaleString()}원 · 식권으로 해결</span>`;
+  return n > VOUCHER
+    ? `<span class="font-semibold text-[#f04452]">${n.toLocaleString()}원 · ${(n - VOUCHER).toLocaleString()}원 추가</span>`
+    : `<span class="font-semibold text-brand">${n.toLocaleString()}원 · 식권 OK</span>`;
 }
+const dot = '<span class="text-[#d1d6db]" aria-hidden="true">·</span>';
 const searchName = p => '양천구 ' + p.name;
 const naverUrl = p => 'https://map.naver.com/p/search/' + encodeURIComponent(searchName(p));
 const kakaoUrl = p => 'https://map.kakao.com/?q=' + encodeURIComponent(searchName(p));
@@ -119,54 +130,78 @@ const kakaoUrl = p => 'https://map.kakao.com/?q=' + encodeURIComponent(searchNam
 /* 화면 */
 function render() {
   const me = myEntry();
-  $('meChip').textContent = prefs.name;
-  $('date').textContent = board.date ? board.date.slice(5).replace('-', '월 ') + '일' : '';
+  $('meChip').innerHTML = avatar(prefs.name, 'size-8 text-[13px]') + `<span class="max-w-[9em] truncate">${esc(prefs.name)}</span>`;
+  $('date').textContent = board.date ? board.date.slice(5).replace('-', '월 ').replace(/^0/, '') + '일' : '';
   $('walkv').textContent = prefs.walk;
 
   const list = filtered();
-  $('count').textContent = `${list.length}곳 · 가게를 누르면 리뷰와 출발 시간을 볼 수 있어요`;
+  $('count').textContent = `걸어서 ${prefs.walk}분 안에 ${list.length}곳이 있어요`;
   $('list').innerHTML = list.map(p => {
-    const n = goingTo(p.id).length, chosen = me && me.placeId === p.id;
-    return `<li><button type="button" class="card${chosen ? ' chosen' : ''}" data-open="${esc(p.id)}">
-      <span class="nm">${esc(p.name)}</span>
-      <span class="go">${chosen ? '내 선택' : n ? n + '명 가요' : ''}</span>
-      <span class="tags"><span class="tag">${esc(p.cat)}</span><span class="tag">도보 약 ${p.walk}분</span>${priceTag(p.id)}</span>
+    const n = goingTo(p.id).length, chosen = me && me.placeId === p.id, pt = priceTag(p.id);
+    const right = chosen ? '<span class="shrink-0 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">내 선택</span>'
+      : n ? `<span class="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">${n}명 가요</span>` : chevron;
+    return `<li><button type="button" class="card flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[#f9fafb] active:bg-canvas${chosen ? ' bg-brand-soft/50' : ''}" data-open="${esc(p.id)}">
+      <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-canvas text-[26px]" aria-hidden="true">${EMOJI[p.cat] || '🍴'}</span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[16px] font-semibold">${esc(p.name)}</span>
+        <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}</span>
+      </span>${right}
     </button></li>`;
-  }).join('') || `<li class="empty"><p><b>조건에 맞는 가게가 없어요.</b></p><p class="muted">검색어나 조건을 바꿔 보세요.</p></li>`;
+  }).join('') || `<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">검색어나 조건을 바꿔 보세요.</p></li>`;
 
   const gs = groups();
-  $('tabCount').textContent = board.entries.length ? `(${board.entries.length})` : '';
+  $('tabCount').textContent = board.entries.length ? board.entries.length : '';
   $('noGroups').hidden = gs.length > 0;
   $('groups').innerHTML = gs.map(([id, ents]) => {
     const p = placeById(id), joined = me && me.placeId === id;
     const times = [...new Set(ents.map(e => e.time).filter(Boolean))].sort();
-    return `<li class="group">
-      <button type="button" class="nm" data-open="${esc(id)}">${esc(p.name)}</button><span class="cnt">${ents.length}명</span>
-      <p class="muted">${esc(p.cat)} · 도보 약 ${p.walk}분${times.length ? ' · ' + times.map(esc).join(', ') + ' 출발' : ''}</p>
-      <div class="people">${ents.map(e => `<span class="${e.name === prefs.name ? 'me' : ''}">${esc(e.name)}${e.time ? ' ' + esc(e.time) : ''}</span>`).join('')}</div>
-      <div class="acts">${joined ? '<span class="muted"><b>나도 이 모임에 있어요</b></span>' : `<button type="button" data-open="${esc(id)}">나도 갈래요</button>`}</div>
+    const names = ents.map(e => e.name);
+    const who = names.length <= 2 ? names.map(esc).join(', ') : `${esc(names[0])}, ${esc(names[1])} 외 ${names.length - 2}명`;
+    return `<li class="rounded-3xl bg-white p-5">
+      <button type="button" data-open="${esc(id)}" class="flex w-full cursor-pointer items-center gap-3.5 text-left">
+        <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-canvas text-[26px]" aria-hidden="true">${EMOJI[p.cat] || '🍴'}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-[17px] font-bold">${esc(p.name)}</span>
+          <span class="mt-0.5 block text-[13px] text-mute">${esc(p.cat)} · 도보 ${p.walk}분</span>
+        </span>
+        <span class="text-right"><span class="block text-[22px] leading-none font-bold text-brand">${ents.length}</span><span class="text-[12px] text-mute">명</span></span>
+      </button>
+      <div class="mt-4 flex items-center gap-2.5">
+        <span class="flex -space-x-2">${ents.slice(0, 5).map(e => avatar(e.name, 'size-7 text-[11px]')).join('')}</span>
+        <span class="min-w-0 truncate text-[14px] text-sub">${who}</span>
+      </div>
+      ${times.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${times.map(t => `<span class="rounded-lg bg-canvas px-2 py-1 text-[12px] font-semibold text-sub">${esc(t)} 출발</span>`).join('')}</div>` : ''}
+      ${joined ? '<p class="mt-4 rounded-2xl bg-brand-soft py-3 text-center text-[14px] font-bold text-brand">내가 참여한 모임이에요</p>'
+        : `<button type="button" data-open="${esc(id)}" class="btn-soft mt-4 h-12 w-full text-[15px]">나도 갈래요</button>`}
     </li>`;
   }).join('');
 
   const bar = $('mybar');
   if (me && placeById(me.placeId)) {
     const p = placeById(me.placeId), with_ = goingTo(me.placeId).length - 1;
-    bar.innerHTML = `<span class="txt"><b>${esc(p.name)}</b>${me.time ? ' · ' + esc(me.time) + ' 출발' : ''}${with_ > 0 ? ` · ${with_}명과 함께` : ' · 아직 혼자예요'}</span>
-      <span class="acts"><button type="button" data-open="${esc(p.id)}">바꾸기</button><button type="button" data-act="leave">취소</button></span>`;
+    bar.hidden = false;
+    bar.innerHTML = `<div class="flex items-center gap-3 rounded-[22px] bg-ink py-2.5 pr-2.5 pl-4 text-white shadow-[0_8px_24px_rgba(0,0,0,.18)]">
+      <span class="text-[22px]" aria-hidden="true">${EMOJI[p.cat] || '🍴'}</span>
+      <button type="button" data-open="${esc(p.id)}" class="min-w-0 flex-1 cursor-pointer text-left">
+        <span class="block truncate text-[15px] font-bold">${esc(p.name)}</span>
+        <span class="block text-[12px] text-white/60">${me.time ? esc(me.time) + ' 출발 · ' : ''}${with_ > 0 ? `${with_}명과 함께` : '아직 혼자예요'}</span>
+      </button>
+      <button type="button" data-act="leave" class="btn h-10 bg-white/10 px-3.5 text-[13px] text-white hover:bg-white/20">취소</button>
+    </div>`;
   } else {
-    bar.innerHTML = `<span class="txt">${esc(prefs.name)}님, 오늘은 어디 갈까요?</span>
-      <span class="acts"><button type="button" class="primary" data-act="gospin">룰렛 돌리기</button></span>`;
+    bar.hidden = true; bar.innerHTML = '';
   }
   drawWheel();
   if (openId) fillSheet(openId);
 }
 
 function renderCats() {
-  $('cats').innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${prefs.cat === c}">${esc(c)}</button>`).join('');
+  $('cats').innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${prefs.cat === c}">${c === '전체' ? '전체' : (EMOJI[c] || '') + ' ' + esc(c)}</button>`).join('');
 }
 function setTab(t) {
   prefs.tab = t; savePrefs();
-  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('[role=tab][data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  scrollTo({ top: 0 });
   document.querySelectorAll('[data-panel]').forEach(s => s.classList.toggle('on', s.dataset.panel === t));
   if (t === 'spin') requestAnimationFrame(drawWheel);
 }
@@ -176,10 +211,11 @@ let openId = null, sheetTime = prefs.time, lastFocus = null;
 function fillSheet(id) {
   const p = placeById(id); if (!p) return;
   const me = myEntry(), mine = me && me.placeId === id, ents = goingTo(id);
-  $('sBadges').innerHTML = `<span class="tag">${esc(p.cat)}</span><span class="tag">도보 약 ${p.walk}분</span>${priceTag(id)}`;
+  $('sEmoji').textContent = EMOJI[p.cat] || '🍴';
+  $('sBadges').innerHTML = `<span>${esc(p.cat)}</span> ${dot} <span>도보 약 ${p.walk}분</span>${priceTag(id) ? ' ' + dot + ' ' + priceTag(id) : ''}`;
   $('sName').textContent = p.name;
-  $('sAddr').textContent = '서울 ' + p.addr;
-  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="${e.name === prefs.name ? 'me' : ''}">${esc(e.name)}${e.time ? ' ' + esc(e.time) : ''}</span>`).join('') : '<span class="muted bg-transparent p-0">아직 없어요. 첫 번째로 가 보세요.</span>';
+  $('sAddr').innerHTML = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7.5 7.5 0 0 1 7.5 7.5c0 5.2-6.1 11.4-6.8 12.1a1 1 0 0 1-1.4 0C10.6 20.9 4.5 14.7 4.5 9.5A7.5 7.5 0 0 1 12 2Zm0 4.6a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z"/></svg>' + esc('서울 ' + p.addr);
+  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="me-${e.name === prefs.name} inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[14px] font-medium ${e.name === prefs.name ? 'bg-brand-soft text-brand' : 'bg-canvas text-sub'}">${avatar(e.name, 'size-6 text-[10px]')}${esc(e.name)}${e.time ? ` <span class="text-mute">${esc(e.time)}</span>` : ''}</span>`).join('') : '<p class="text-[14px] text-mute">아직 없어요. 첫 번째로 가 보세요.</p>';
   $('sTimes').innerHTML = TIMES.map(t => `<button type="button" data-time="${t}" aria-pressed="${t === sheetTime}">${t}</button>`).join('');
   const join = $('sJoin');
   join.classList.toggle('leave', !!(mine && me.time === sheetTime));
@@ -270,7 +306,7 @@ function drawWheel() {
   if (cv.width !== Math.round(r * dpr)) cv.width = cv.height = Math.round(r * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r, r);
   const p = filtered(), c = r / 2, rad = c - 6;
-  ctx.beginPath(); ctx.arc(c, c, rad + 4, 0, Math.PI * 2); ctx.fillStyle = '#1e40af'; ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, rad + 4, 0, Math.PI * 2); ctx.fillStyle = '#e5e8eb'; ctx.fill();
   if (p.length) {
     const seg = Math.PI * 2 / p.length, fs = Math.max(9, Math.min(15, r / 26, seg * rad * 0.55));
     p.forEach((it, i) => {
@@ -285,7 +321,7 @@ function drawWheel() {
     });
   }
   ctx.beginPath(); ctx.arc(c, c, r * 0.08, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#1e40af'; ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#191f28'; ctx.stroke();
 }
 const wheelObserver = new ResizeObserver(drawWheel); wheelObserver.observe(cv);
 $('spinBtn').addEventListener('click', () => {
@@ -301,7 +337,7 @@ $('spinBtn').addEventListener('click', () => {
     if (k < 1) return requestAnimationFrame(step);
     spinning = false; $('spinBtn').disabled = false;
     const it = p[idx];
-    $('pick').innerHTML = `<b>${esc(it.name)}</b> · 도보 약 ${it.walk}분<br><button type="button" data-open="${esc(it.id)}">가게 보기</button>`;
+    $('pick').innerHTML = `<button type="button" data-open="${esc(it.id)}" class="mx-auto flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-brand-soft p-3 text-left"><span class="grid size-11 place-items-center rounded-xl bg-white text-2xl" aria-hidden="true">${EMOJI[it.cat] || '🍴'}</span><span class="min-w-0 flex-1"><span class="block truncate text-[16px] font-bold text-ink">${esc(it.name)}</span><span class="block text-[13px] font-medium text-brand">도보 약 ${it.walk}분 · 눌러서 가게 보기</span></span>${chevron}</button>`;
   };
   requestAnimationFrame(step);
 });

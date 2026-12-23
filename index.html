@@ -2,147 +2,222 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>같이 점심</title>
-<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점을 검색하고 눌러서 상세 창에서 출발 시간을 정해 참여하고, 네이버 지도와 카카오맵으로 리뷰를 보거나 가격 메모를 남기고 룰렛으로 정할 수 있습니다. 흰색과 파란색의 점심 모임 앱, 점심 투표판입니다.">
-<meta name="theme-color" content="#2563eb">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<meta name="claude:search" content="교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 모바일 앱 스타일 웹앱입니다. 양천구청 근처 제로페이 가맹 음식점 목록을 검색하고, 가게를 눌러 출발 시간을 정해 참여하고, 네이버 지도와 카카오맵으로 리뷰를 보거나 가격 메모를 남기고, 룰렛으로 정할 수 있습니다. 흰색과 파란색, 아래 탭 바가 있는 점심 모임 앱입니다.">
+<meta name="theme-color" content="#f2f4f6">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="bg-gradient-to-br from-blue-600 via-blue-600 to-sky-500 text-white">
-  <div class="mx-auto max-w-6xl px-5 pt-6 pb-4 lg:pb-10">
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div>
-        <p class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide text-blue-50 ring-1 ring-white/20">SeSAC 양천캠퍼스 · 식권 1만원</p>
-        <h1 class="text-4xl font-black tracking-tight sm:text-5xl">같이 점심</h1>
-        <p class="mt-2 text-blue-100">가게를 고르면 같은 곳에 가는 동기가 보여요.</p>
+<div class="mx-auto min-h-dvh max-w-[480px] pb-44">
+
+  <!-- 상단 바 -->
+  <header class="sticky top-0 z-20 bg-canvas/85 backdrop-blur-lg">
+    <div class="flex h-14 items-center justify-between px-5">
+      <div class="flex items-center gap-2">
+        <span class="grid size-8 place-items-center rounded-xl bg-brand text-white" aria-hidden="true">
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 7c0-1.4.9-2 .9-3.4M12 7c0-1.4.9-2 .9-3.4M16 7c0-1.4.9-2 .9-3.4"/></svg>
+        </span>
+        <span class="text-[17px] font-bold tracking-tight">같이 점심</span>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" id="meChip" aria-label="닉네임 바꾸기" class="btn bg-white text-blue-700 shadow-sm hover:bg-blue-50 after:font-normal after:text-blue-400 after:content-['·_바꾸기']"></button>
-        <button type="button" id="share" class="btn bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25">방 링크 복사</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="share" aria-label="방 링크 복사" class="grid size-10 cursor-pointer place-items-center rounded-full text-sub transition hover:bg-white active:scale-95">
+          <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        </button>
+        <button type="button" id="meChip" aria-label="닉네임 바꾸기" class="flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white py-1 pr-3.5 pl-1 text-sm font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,.04)] transition active:scale-95"></button>
       </div>
     </div>
-    <p id="banner" hidden class="mt-4 rounded-xl bg-white px-4 py-2.5 text-sm text-blue-800 shadow-sm"></p>
-    <nav role="tablist" aria-label="화면 선택" class="mt-5 flex gap-1 rounded-2xl bg-blue-800/30 p-1 lg:hidden">
-      <button type="button" role="tab" class="tab" data-tab="find" aria-selected="true">가게 찾기</button>
-      <button type="button" role="tab" class="tab" data-tab="today" aria-selected="false">오늘 모임 <span id="tabCount"></span></button>
-      <button type="button" role="tab" class="tab" data-tab="spin" aria-selected="false">룰렛</button>
-    </nav>
+  </header>
+
+  <p id="banner" hidden class="mx-5 mb-1 flex items-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-[13px] leading-snug font-medium text-brand-dark"></p>
+
+  <main class="px-5">
+
+    <!-- 가게 찾기 -->
+    <section data-panel="find" id="panel-find">
+      <div class="pt-3 pb-5">
+        <p class="text-[13px] font-semibold text-brand">SeSAC 양천캠퍼스 · 식권 1만원</p>
+        <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">오늘 점심, 어디로 갈까요?</h1>
+        <p id="count" class="mt-1.5 text-[15px] text-sub"></p>
+      </div>
+
+      <label class="relative block">
+        <svg aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="가게 이름 검색" aria-label="가게 이름으로 찾기" class="h-[52px] w-full rounded-2xl bg-white pr-4 pl-12 text-base text-ink placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+      </label>
+
+      <div id="cats" class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+
+      <div class="mt-3 rounded-3xl bg-white px-5 py-4">
+        <div class="flex items-center justify-between">
+          <span class="text-[15px] font-semibold">걸어서 <b id="walkv" class="text-brand">10</b>분 이내</span>
+          <span class="text-[13px] text-mute">2분 ~ 12분</span>
+        </div>
+        <input type="range" id="walk" min="2" max="12" value="10" aria-label="걸어서 몇 분 이내" class="slider mt-3.5">
+        <div class="mt-4 flex items-center justify-between border-t border-line pt-4">
+          <label for="cheap" class="cursor-pointer">
+            <span class="block text-[15px] font-semibold">1만원 이내만 보기</span>
+            <span class="block text-[13px] text-mute">가격 메모가 있는 가게 기준</span>
+          </label>
+          <input type="checkbox" id="cheap" class="switch">
+        </div>
+      </div>
+
+      <div class="mt-6 mb-2 flex items-center justify-between px-1">
+        <h2 class="text-[17px] font-bold">가게</h2>
+        <label class="relative flex items-center text-[13px] font-semibold text-sub">
+          <select id="sort" aria-label="정렬" class="cursor-pointer appearance-none bg-transparent py-1 pr-5 focus:outline-none">
+            <option value="near">가까운 순</option>
+            <option value="hot">많이 가는 순</option>
+            <option value="name">이름 순</option>
+          </select>
+          <svg aria-hidden="true" class="pointer-events-none absolute right-0 size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+        </label>
+      </div>
+      <ul id="list" class="divide-y divide-line/70 overflow-hidden rounded-3xl bg-white"></ul>
+      <p class="mt-5 px-1 text-xs leading-relaxed text-mute">제로페이 가맹점 찾기(양천구 목동서로, 음식점 업종 8개)에서 2026년 12월 23일에 모은 목록이에요. 도보 시간은 주소 번호로 어림했고, 비플 식권이 모든 가맹점에서 되는지는 확인이 필요해요.</p>
+    </section>
+
+    <div class="side contents">
+      <!-- 오늘 모임 -->
+      <section data-panel="today">
+        <div class="pt-3 pb-5">
+          <p id="date" class="text-[13px] font-semibold text-brand"></p>
+          <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">오늘 점심 모임</h1>
+          <p class="mt-1.5 text-[15px] text-sub">같은 가게를 고른 동기끼리 모여요.</p>
+        </div>
+        <ul id="groups" class="grid gap-3"></ul>
+        <div id="noGroups" class="rounded-3xl bg-white px-6 py-12 text-center">
+          <div class="mx-auto grid size-16 place-items-center rounded-3xl bg-brand-soft text-3xl" aria-hidden="true">🍽️</div>
+          <p class="mt-4 text-[17px] font-bold">아직 아무도 안 골랐어요</p>
+          <p class="mt-1 text-[15px] text-sub">가게를 눌러 첫 모임을 만들어 보세요.</p>
+          <button type="button" data-tab="find" class="btn-soft mt-5 h-11 px-5 text-[15px]">가게 보러 가기</button>
+        </div>
+      </section>
+
+      <!-- 룰렛 -->
+      <section data-panel="spin">
+        <div class="pt-3 pb-5">
+          <p class="text-[13px] font-semibold text-brand">고르기 어려울 때</p>
+          <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">룰렛에 맡겨 볼까요?</h1>
+          <p class="mt-1.5 text-[15px] text-sub">가게 찾기에서 고른 조건 안에서 뽑아요.</p>
+        </div>
+        <div class="rounded-3xl bg-white px-5 pt-7 pb-6">
+          <div class="relative mx-auto aspect-square w-full max-w-[300px]">
+            <canvas id="wheel" aria-label="점심 룰렛" class="block size-full"></canvas>
+            <div aria-hidden="true" class="absolute -top-2 left-1/2 -translate-x-1/2 border-x-[13px] border-t-[22px] border-x-transparent border-t-ink drop-shadow-md"></div>
+          </div>
+          <div id="pick" aria-live="polite" class="mt-5 min-h-7 text-center text-[17px] font-bold"></div>
+          <button type="button" id="spinBtn" class="btn-brand mt-4 h-14 w-full text-[17px]">돌리기</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 내 점심 (참여했을 때만) -->
+<div id="mybar" hidden class="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[480px] px-4"></div>
+
+<!-- 아래 탭 바 -->
+<nav role="tablist" aria-label="화면 선택" class="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[480px] border-t border-line/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg">
+  <div class="flex h-[68px] items-stretch px-2">
+    <button type="button" role="tab" class="tab" data-tab="find" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.25 4.24a1 1 0 0 1-1.42 1.42l-4.24-4.25A7.5 7.5 0 1 1 10.5 3Zm0 2.2a5.3 5.3 0 1 0 0 10.6 5.3 5.3 0 0 0 0-10.6Z"/></svg>
+      가게 찾기
+    </button>
+    <button type="button" role="tab" class="tab relative" data-tab="today" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7.5 0a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM2 19.2C2 15.9 5.1 13 9 13s7 2.9 7 6.2c0 .99-.8 1.8-1.8 1.8H3.8A1.8 1.8 0 0 1 2 19.2Zm15.6 1.8c.25-.55.4-1.15.4-1.8 0-2.05-.85-3.9-2.25-5.25.25-.03.5-.05.75-.05 3.04 0 5.5 2.2 5.5 4.9 0 1.22-.98 2.2-2.2 2.2h-2.2Z"/></svg>
+      오늘 모임
+      <span id="tabCount" class="absolute top-1 left-[calc(50%+6px)] min-w-[18px] rounded-full bg-brand px-1 text-[10px] leading-[18px] font-bold text-white empty:hidden"></span>
+    </button>
+    <button type="button" role="tab" class="tab" data-tab="spin" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2.2v7.8l5.52-5.52A7.77 7.77 0 0 0 12 4.2Zm0 7.8L4.2 12A7.8 7.8 0 0 0 12 19.8V12Z"/></svg>
+      룰렛
+    </button>
   </div>
-</header>
+</nav>
 
-<main class="mx-auto grid max-w-6xl gap-5 px-5 pt-5 pb-8 lg:-mt-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
-  <section id="panel-find" data-panel="find" class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-blue-900/5">
-    <div class="mb-3 flex gap-2">
-      <div class="relative flex-1">
-        <svg aria-hidden="true" class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" id="q" placeholder="가게 이름으로 찾기" aria-label="가게 이름으로 찾기" class="field w-full pl-11">
-      </div>
-      <select id="sort" aria-label="정렬" class="field cursor-pointer pr-8">
-        <option value="near">가까운 순</option>
-        <option value="hot">많이 가는 순</option>
-        <option value="name">이름 순</option>
-      </select>
-    </div>
-    <div id="cats" class="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"></div>
-    <div class="mb-2 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-slate-50 px-4 py-3">
-      <label class="flex min-w-52 flex-1 flex-col gap-1 text-sm text-slate-600">
-        <span>걸어서 <b id="walkv" class="text-blue-700">10</b>분 이내</span>
-        <input type="range" id="walk" min="2" max="12" value="10" class="w-full accent-blue-600">
-      </label>
-      <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-        <input type="checkbox" id="cheap" class="size-5 accent-blue-600"> 1만원 이내만
-      </label>
-    </div>
-    <p class="muted mt-3" id="count"></p>
-    <ul id="list" class="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"></ul>
-    <p class="mt-5 text-xs leading-relaxed text-slate-400">목록 출처: 제로페이 가맹점 찾기(양천구 목동서로, 음식점 업종 8개), 2026년 12월 23일 조회. 도보 시간은 주소 번호로 어림한 값이에요. 비플 식권이 모든 제로페이 가맹점에서 쓰이는지는 확인이 필요해요.</p>
-  </section>
-
-  <aside class="side flex flex-col gap-5 lg:sticky lg:top-5">
-    <section data-panel="today" class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-blue-900/5">
-      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-lg font-bold">오늘 점심 모임</h2>
-        <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700" id="date"></span>
-      </div>
-      <ul id="groups" class="grid gap-2.5"></ul>
-      <div class="empty" id="noGroups">
-        <div class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-600" aria-hidden="true"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/></svg></div>
-        <p class="font-bold">아직 아무도 안 골랐어요.</p>
-        <p class="muted">가게를 눌러 첫 모임을 만들어 보세요.</p>
-      </div>
-    </section>
-
-    <section data-panel="spin" class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-blue-900/5">
-      <h2 class="text-lg font-bold">못 고르겠으면 룰렛</h2>
-      <p class="muted">가게 찾기의 조건에 맞는 곳 중에서 뽑아요.</p>
-      <div class="relative mx-auto mt-4 mb-4 aspect-square w-full max-w-[320px]">
-        <canvas id="wheel" aria-label="점심 룰렛" class="block size-full"></canvas>
-        <div aria-hidden="true" class="absolute -top-1.5 left-1/2 -translate-x-1/2 border-x-[14px] border-t-[24px] border-x-transparent border-t-blue-600 drop-shadow"></div>
-      </div>
-      <div class="flex justify-center"><button type="button" id="spinBtn" class="btn-blue min-h-13 rounded-full px-10 text-lg">돌리기</button></div>
-      <div id="pick" aria-live="polite" class="mt-4 min-h-6 text-center"></div>
-    </section>
-  </aside>
-</main>
-
-<div class="mybar"><div class="mybar-in" id="mybar"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<div id="sheetBg" hidden class="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4">
-  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sName" class="relative flex max-h-[92vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6">
-    <div class="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" aria-hidden="true"></div>
-    <button type="button" id="sheetClose" aria-label="닫기" class="btn-line absolute top-4 right-4 min-h-10 px-3 text-sm">닫기</button>
-    <div>
-      <p id="sBadges" class="mb-2 flex flex-wrap gap-1.5 pr-16"></p>
-      <h2 id="sName" class="pr-16 text-2xl font-black tracking-tight"></h2>
-      <p id="sAddr" class="muted mt-1"></p>
-    </div>
+<!-- 가게 상세 (아래에서 올라오는 창) -->
+<div id="sheetBg" hidden class="fixed inset-0 z-50 flex items-end justify-center bg-black/45">
+  <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sName" class="sheet-in relative flex max-h-[92dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[28px] bg-white">
+    <div class="overflow-y-auto px-5 pt-3 pb-4">
+      <div class="mx-auto h-1 w-9 rounded-full bg-line" aria-hidden="true"></div>
+      <button type="button" id="sheetClose" aria-label="닫기" class="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-canvas text-sub transition active:scale-95">
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
 
-    <div id="sPeopleBox" class="rounded-2xl bg-blue-50/60 p-4">
-      <h3 class="mb-2 text-sm font-bold text-blue-900">오늘 가는 사람</h3>
-      <div class="people" id="sPeople"></div>
-    </div>
-
-    <div>
-      <h3 class="mb-2 text-sm font-bold text-slate-700">출발 시간</h3>
-      <div id="sTimes" class="times -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"></div>
-    </div>
-    <button type="button" id="sJoin" class="btn-blue min-h-13 w-full rounded-2xl text-base">여기로 갈래요</button>
-
-    <div class="border-t border-slate-100 pt-4">
-      <h3 class="mb-2 text-sm font-bold text-slate-700">리뷰 보기</h3>
-      <div class="mb-2 grid grid-cols-2 gap-2">
-        <a id="sNaver" target="_blank" rel="noopener" class="btn min-h-12 bg-[#03c75a] text-white hover:brightness-95">네이버 지도</a>
-        <a id="sKakao" target="_blank" rel="noopener" class="btn min-h-12 bg-[#fee500] text-[#191919] hover:brightness-95">카카오맵</a>
+      <div class="mt-5 flex items-center gap-3.5 pr-10">
+        <span id="sEmoji" class="grid size-14 shrink-0 place-items-center rounded-2xl bg-canvas text-[30px]" aria-hidden="true"></span>
+        <div class="min-w-0">
+          <h2 id="sName" class="text-[22px] leading-tight font-bold tracking-tight"></h2>
+          <p id="sBadges" class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[14px] text-sub"></p>
+        </div>
       </div>
-      <p class="text-xs text-slate-400">새 창에서 가게 이름으로 검색해요. 지점이 여러 개면 주소를 보고 골라 주세요.</p>
-    </div>
+      <p id="sAddr" class="mt-3 flex items-center gap-1.5 text-[14px] text-mute"></p>
 
-    <div class="border-t border-slate-100 pt-4">
-      <h3 class="mb-1 text-sm font-bold text-slate-700">가격 메모</h3>
-      <p id="sPriceNow" class="mb-2 text-xs text-slate-500"></p>
-      <form id="sPriceForm" class="flex gap-2">
-        <input type="number" id="sPrice" inputmode="numeric" min="1000" max="100000" step="500" placeholder="대표 메뉴 가격(원)" aria-label="대표 메뉴 가격" class="field min-w-0 flex-1">
-        <button type="submit" class="btn-soft">저장</button>
-      </form>
+      <div id="sPeopleBox" class="mt-6">
+        <h3 class="text-[15px] font-bold">오늘 가는 사람</h3>
+        <div id="sPeople" class="mt-2.5 flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-[15px] font-bold">출발 시간</h3>
+        <div id="sTimes" class="times mt-2.5 grid grid-cols-4 gap-2 sm:grid-cols-5"></div>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-[15px] font-bold">리뷰 보기</h3>
+        <div class="mt-2.5 overflow-hidden rounded-2xl bg-canvas">
+          <a id="sNaver" target="_blank" rel="noopener" class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-line/60">
+            <span class="grid size-8 place-items-center rounded-lg bg-[#03c75a] text-sm font-black text-white" aria-hidden="true">N</span>
+            <span class="flex-1 text-[15px] font-semibold">네이버 지도에서 보기</span>
+            <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+          <div class="mx-4 h-px bg-line"></div>
+          <a id="sKakao" target="_blank" rel="noopener" class="flex items-center gap-3 px-4 py-3.5 transition hover:bg-line/60">
+            <span class="grid size-8 place-items-center rounded-lg bg-[#fee500] text-sm font-black text-[#191919]" aria-hidden="true">K</span>
+            <span class="flex-1 text-[15px] font-semibold">카카오맵에서 보기</span>
+            <svg class="size-5 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+        </div>
+        <p class="mt-2 text-xs text-mute">새 창에서 가게 이름으로 검색해요. 지점이 여러 개면 주소를 보고 골라 주세요.</p>
+      </div>
+
+      <div class="mt-6">
+        <h3 class="text-[15px] font-bold">가격 메모</h3>
+        <p id="sPriceNow" class="mt-1 text-[13px] text-mute"></p>
+        <form id="sPriceForm" class="mt-2.5 flex gap-2">
+          <input type="number" id="sPrice" inputmode="numeric" min="1000" max="100000" step="500" placeholder="대표 메뉴 가격(원)" aria-label="대표 메뉴 가격" class="h-12 min-w-0 flex-1 rounded-xl bg-canvas px-4 text-base placeholder:text-mute focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <button type="submit" class="btn-soft h-12 px-5">저장</button>
+        </form>
+      </div>
+    </div>
+    <div class="border-t border-line/60 bg-white px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <button type="button" id="sJoin" class="btn-brand h-14 w-full text-[17px]">여기로 갈래요</button>
     </div>
   </div>
 </div>
 
-<div id="nameBg" hidden class="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4">
-  <form id="nameForm" role="dialog" aria-modal="true" aria-labelledby="nTitle" class="relative flex w-full max-w-md flex-col gap-4 rounded-t-3xl bg-white p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-6">
-    <button type="button" id="nameClose" aria-label="닫기" class="btn-line absolute top-4 right-4 min-h-10 px-3 text-sm">닫기</button>
-    <h2 id="nTitle" class="pr-16 text-xl font-black">닉네임 바꾸기</h2>
-    <p class="muted">동기들에게 이 이름으로 보여요. 랜덤으로 다시 뽑거나 직접 적어도 돼요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.</p>
-    <div class="flex gap-2">
-      <input type="text" id="nameInput" maxlength="12" autocomplete="off" aria-label="닉네임" class="field min-w-0 flex-1">
-      <button type="button" id="reroll" class="btn-soft">다시 뽑기</button>
+<!-- 닉네임 바꾸기 -->
+<div id="nameBg" hidden class="fixed inset-0 z-50 flex items-end justify-center bg-black/45">
+  <form id="nameForm" role="dialog" aria-modal="true" aria-labelledby="nTitle" class="sheet-in relative w-full max-w-[480px] rounded-t-[28px] bg-white px-5 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+    <div class="mx-auto h-1 w-9 rounded-full bg-line" aria-hidden="true"></div>
+    <button type="button" id="nameClose" aria-label="닫기" class="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-canvas text-sub transition active:scale-95">
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="nTitle" class="mt-5 text-[22px] font-bold tracking-tight">닉네임 바꾸기</h2>
+    <p class="mt-1 text-[14px] leading-relaxed text-sub">동기들에게 이 이름으로 보여요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.</p>
+    <div class="mt-5 flex items-center gap-2 rounded-2xl bg-canvas p-1.5 pl-4 focus-within:ring-2 focus-within:ring-brand">
+      <input type="text" id="nameInput" maxlength="12" autocomplete="off" aria-label="닉네임" class="h-11 min-w-0 flex-1 bg-transparent text-[17px] font-semibold focus:outline-none">
+      <button type="button" id="reroll" class="btn h-11 bg-white px-4 text-[14px] text-sub shadow-sm">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        다시 뽑기
+      </button>
     </div>
-    <button type="submit" class="btn-blue min-h-13 w-full rounded-2xl text-base">이 닉네임으로 할게요</button>
+    <button type="submit" class="btn-brand mt-5 h-14 w-full text-[17px]">이 닉네임으로 할게요</button>
   </form>
 </div>
 
