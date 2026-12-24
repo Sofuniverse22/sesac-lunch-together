@@ -26,7 +26,8 @@ export default {
     { name: '2-detail', run: async page => { await page.click('#list [data-open="p01"]'); } },
     { name: '3-chat', run: async page => { await page.click('#mybar [data-act="chat"]'); await page.waitForTimeout(800); } },
     { name: '4-today', run: async page => { await tab(page, 'today'); } },
-    { name: '5-spin', run: async page => { await tab(page, 'spin'); await page.click('#spinBtn'); await page.waitForTimeout(500); } },
+    { name: '5-spin', run: async page => { await tab(page, 'spin'); await page.waitForTimeout(500); } },
+    { name: '8-win', run: async page => { await tab(page, 'spin'); await page.click('#spinBtn'); await page.waitForTimeout(700); } },
     { name: '6-name', run: async page => { await page.click('#meChip'); } },
     // 다른 가게로 옮겼다가 돌아와야 자리 잡은 화면이 뜨므로 맨 마지막에 찍음
     { name: '7-done', run: async page => {
