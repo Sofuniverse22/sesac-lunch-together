@@ -419,7 +419,7 @@ document.addEventListener('click', e => {
 });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('chatBg').hidden) closeChat(); else if (!$('doneBg').hidden) closeDone(); else if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('winBg').hidden) closeWin(); else if (!$('chatBg').hidden) closeChat(); else if (!$('doneBg').hidden) closeDone(); else if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
 $('sJoin').addEventListener('click', async () => {
   const p = placeById(openId);
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
@@ -576,12 +576,13 @@ $('cList').addEventListener('click', async e => {
 
 /* 룰렛: 조건에 맞는 가게 중 후보 8곳만 올려서 이름과 그림이 읽히게 함 */
 const WHEEL_MAX = 8, WEDGE = ['#3182f6', '#ffffff', '#8cc0ff', '#ffffff', '#1b64da', '#ffffff', '#64a8ff', '#ffffff'];
-let cands = [], candSig = '', angle = 0, spinning = false;
+const GOLD = '#ffc21f';
+let cands = [], candSig = '', angle = 0, spinning = false, gold = 0, spinCount = 0;
 const shortName = n => { const t = n.replace(/\(.*\)/, '').replace(/\s?(양천구청|목동중앙|목동8단지|오목교|목동|신정)점$/, '').trim(); return t.length > 7 ? t.slice(0, 6) + '…' : t; };
 function pickCands() {
   const a = filtered();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  cands = a.slice(0, WHEEL_MAX); angle = 0; $('pick').innerHTML = ''; paintWheel();
+  cands = a.slice(0, WHEEL_MAX); angle = 0; $('pick').innerHTML = ''; moveGold();
 }
 function drawWheel() { // 조건이 바뀌었을 때만 후보를 다시 뽑음
   if (spinning) return;
@@ -589,34 +590,147 @@ function drawWheel() { // 조건이 바뀌었을 때만 후보를 다시 뽑음
   if (sig === candSig) return;
   candSig = sig; pickCands();
 }
+// 황금 칸: 돌릴 때마다 자리가 바뀜. 뽑힐 확률은 다른 칸과 같고, 걸리면 연출만 더 화려함
+function moveGold() { gold = cands.length > 1 ? Math.floor(Math.random() * cands.length) : -1; paintWheel(); }
 function paintWheel() {
   const n = cands.length, seg = 360 / (n || 1), at = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return `${(150 + r * Math.cos(a)).toFixed(2)} ${(150 + r * Math.sin(a)).toFixed(2)}`; };
   const w = $('wheel');
-  w.style.transition = 'none'; w.style.transform = `rotate(${angle}deg)`;
-  w.innerHTML = n ? `<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="149" fill="#1b64da"/>${cands.map((p, i) => {
-    const c = n % 2 && i === n - 1 ? '#d6e9ff' : WEDGE[i % WEDGE.length], dark = c === '#3182f6' || c === '#1b64da';
+  turnWheel(angle);
+  w.innerHTML = n ? `<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="149" fill="#fff"/>${cands.map((p, i) => {
+    const c = i === gold ? GOLD : n % 2 && i === n - 1 ? '#d6e9ff' : WEDGE[i % WEDGE.length], dark = c === '#3182f6' || c === '#1b64da';
     const shape = n === 1 ? `<circle cx="150" cy="150" r="142" fill="${c}"/>` : `<path d="M150 150L${at(i * seg, 142)}A142 142 0 ${seg > 180 ? 1 : 0} 1 ${at((i + 1) * seg, 142)}Z" fill="${c}"/>`;
-    return `${shape}<g transform="rotate(${(i + .5) * seg} 150 150)"><text x="150" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="${dark ? '#fff' : '#191f28'}">${esc(shortName(p.name))}</text>${dishOf(p).replace('<svg ', '<svg x="127" y="38" width="46" height="46" ')}</g>`;
-  }).join('')}${Array.from({ length: 24 }, (_, i) => `<circle cx="${at(i * 15, 145.5).split(' ')[0]}" cy="${at(i * 15, 145.5).split(' ')[1]}" r="1.8" fill="#fff"/>`).join('')}</svg>` : '';
+    return `${shape}<g transform="rotate(${(i + .5) * seg} 150 150)"><text x="150" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="${dark ? '#fff' : '#191f28'}">${esc(shortName(p.name))}</text>${dishOf(p).replace('<svg ', '<svg x="127" y="38" width="46" height="46" ')}${i === gold ? '<path d="M150 87l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8Z" fill="#fff"/>' : ''}</g>`;
+  }).join('')}</svg>` : '';
+  $('ticker').innerHTML = n ? '<span>꾹 눌렀다 놓아 보세요</span>' : '<span>후보가 없어요</span>';
+  $('ticker').classList.remove('gold');
   $('spinBtn').disabled = !n; $('candNote').textContent = n ? `조건에 맞는 ${filtered().length}곳 중 ${n}곳이 후보예요` : '조건에 맞는 가게가 없어요. 가게 찾기에서 조건을 풀어 주세요.';
   $('reCands').hidden = filtered().length <= WHEEL_MAX;
 }
 $('reCands').addEventListener('click', () => { if (!spinning) pickCands(); });
-$('spinBtn').addEventListener('click', () => {
+const turnWheel = deg => { $('wheel').style.transform = `rotate(${deg}deg)`; };
+
+/* 룰렛 소리와 진동: 음원 파일 없이 브라우저가 바로 만들어요. 끄면 이 기기에 기억해요 */
+let soundOn = ls.get('lt-sound', true) !== false, ac = null;
+const buzz = p => { if (soundOn && !reduce && prefs.tab === 'spin') try { navigator.vibrate?.(p); } catch {} };
+function wakeSound() { // 소리는 손으로 누른 뒤에만 켤 수 있음
+  if (!soundOn) return;
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { ac = null; }
+}
+function tone(freq, { at = 0, len = .12, type = 'triangle', vol = .12, to = 0 } = {}) {
+  if (!soundOn || !ac || prefs.tab !== 'spin') return;
+  const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .02);
+}
+const SFX = {
+  charge: k => tone(180 + 520 * k, { len: .09, type: 'sawtooth', vol: .03 }),
+  go: () => tone(240, { len: .5, type: 'sawtooth', vol: .06, to: 1300 }),
+  tick: slow => { tone(slow ? 1500 : 1050, { len: .045, type: 'square', vol: slow ? .07 : .035 }); if (slow) tone(300, { len: .07, vol: .12 }); },
+  heart: () => { tone(72, { len: .16, type: 'sine', vol: .4, to: 45 }); tone(66, { at: .19, len: .16, type: 'sine', vol: .28, to: 42 }); },
+  win: big => {
+    tone(110, { len: .5, type: 'sine', vol: .35, to: 40 });
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, { at: i * .09, len: .22, vol: .15 }));
+    [523, 659, 784, 1047].forEach(f => tone(f, { at: .4, len: .9, vol: .08 }));
+    if (big) [1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637].forEach((f, i) => tone(f, { at: .75 + i * .07, len: .3, vol: .09 }));
+  },
+};
+function showSound() { $('soundBtn').setAttribute('aria-pressed', soundOn); $('soundBtn').setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기'); }
+$('soundBtn').addEventListener('click', () => { soundOn = !soundOn; ls.set('lt-sound', soundOn); showSound(); wakeSound(); SFX.tick(true); });
+
+/* 구경꾼: 내 캐릭터를 가운데 두고 응원 */
+function crowd(mood) {
+  const me = Lunch.parse(myEntry()?.name || prefs.name).food;
+  const other = Lunch.foods.filter(f => f !== me), pick = i => other[(spinCount * 7 + i * 11) % other.length];
+  $('crowd').innerHTML = [pick(0), me, pick(1)].map((f, i) => `<span style="--i:${i}">${Lunch.full(mood[i % mood.length] + f)}</span>`).join('');
+}
+
+/* 꾹 누르면 힘이 모이고, 놓으면 돎. 짧게 눌러도 돌아감. 힘은 도는 바퀴 수와 시간만 바꾸고 결과에는 영향이 없음 */
+let charge = 0, charging = 0;
+const stage = $('stage');
+function startCharge(e) {
+  if (spinning || charging || !cands.length || (e.button ?? 0) > 0) return;
+  wakeSound(); closeWin(); try { $('spinBtn').setPointerCapture(e.pointerId); } catch {}
+  const t0 = performance.now(); let beep = 0; charge = 0; stage.classList.add('charging');
+  const step = now => {
+    charge = Math.min(1, Math.max(0, now - t0 - 120) / 1300);
+    $('power').style.transform = `scaleX(${charge})`;
+    if (!reduce) turnWheel(angle - 26 * charge + (charge === 1 ? Math.sin(now / 18) * 1.2 : 0)); // 태엽을 감듯 뒤로
+    if (charge > 0 && now - beep > 110 - 50 * charge) { beep = now; SFX.charge(charge); buzz(charge === 1 ? 14 : 6); }
+    $('spinLabel').textContent = charge === 1 ? '지금 놓으세요!' : charge > 0 ? '힘 모으는 중…' : '돌리기';
+    charging = requestAnimationFrame(step);
+  };
+  charging = requestAnimationFrame(step);
+}
+function endCharge(go) {
+  if (!charging) return;
+  cancelAnimationFrame(charging); charging = 0; stage.classList.remove('charging'); $('power').style.transform = 'scaleX(0)';
+  if (go) spin(charge); else { turnWheel(angle); $('spinLabel').textContent = '돌리기'; }
+}
+$('spinBtn').addEventListener('pointerdown', startCharge);
+$('spinBtn').addEventListener('pointerup', () => endCharge(true));
+$('spinBtn').addEventListener('pointercancel', () => endCharge(false));
+$('spinBtn').addEventListener('contextmenu', e => e.preventDefault());
+$('spinBtn').addEventListener('click', e => { if (e.detail === 0) { wakeSound(); spin(.5); } }); // 키보드와 화면 읽기 프로그램
+
+function spin(power) {
   const n = cands.length; if (spinning || !n) return;
-  track('spin'); spinning = true; $('spinBtn').disabled = true; $('reCands').disabled = true; $('pick').innerHTML = '<p class="py-5 text-center text-[17px] font-bold">두구두구…</p>';
-  $('hub').innerHTML = Lunch.mascot('깜짝놀란');
-  const seg = 360 / n, idx = Math.floor(Math.random() * n), stop = -(idx + .5) * seg + (Math.random() - .5) * seg * .6;
-  const turn = ((stop - angle) % 360 + 360) % 360 + (reduce ? 0 : 360 * 5), w = $('wheel'), ms = reduce ? 0 : 3400;
-  angle += turn;
-  w.getBoundingClientRect(); w.style.transition = ms ? `transform ${ms}ms cubic-bezier(.12,.72,.12,1)` : 'none'; w.style.transform = `rotate(${angle}deg)`;
-  setTimeout(() => {
-    spinning = false; $('spinBtn').disabled = false; $('reCands').disabled = false; $('spinBtn').textContent = '한 번 더 돌리기';
-    $('hub').innerHTML = Lunch.mascot('신난');
-    const it = cands[idx];
-    $('pick').innerHTML = `<button type="button" data-open="${esc(it.id)}" class="popin flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-brand-soft p-3 text-left">${tile(it, 'size-16 rounded-2xl p-1.5 !bg-white')}<span class="min-w-0 flex-1"><span class="block text-[12px] font-bold text-brand">오늘은 여기!</span><span class="block truncate text-[17px] font-bold text-ink">${esc(it.name)}</span><span class="block text-[13px] text-sub">${esc(it.cat)} · 도보 ${it.walk}분${goingTo(it.id).length ? ` · ${goingTo(it.id).length}명 가요` : ''}</span></span>${chevron}</button>`;
-  }, ms + 60);
-});
+  track('spin'); spinning = true; spinCount++;
+  $('spinBtn').disabled = true; $('reCands').disabled = true; $('pick').innerHTML = ''; $('spinLabel').textContent = '두구두구…';
+  $('hub').innerHTML = Lunch.mascot('깜짝놀란'); crowd(['신난', '설레는', '춤추는']);
+  // 결과는 돌기 전에 모든 칸이 같은 확률로 정해짐
+  const seg = 360 / n, idx = Math.floor(Math.random() * n), stop = -(idx + .5) * seg + (Math.random() - .5) * seg * .84;
+  const from = reduce ? angle : angle - 26 * power, total = ((stop - from) % 360 + 360) % 360 + (reduce ? 0 : 360 * Math.round(5 + 5 * power));
+  const ms = reduce ? 0 : 4600 + 1400 * power, t0 = performance.now(), p = 3.4;
+  const under = a => Math.floor((((-a % 360) + 360) % 360) / seg) % n; // 바늘 아래 칸
+  let last = under(from), beat = 0, lastTick = 0;
+  const show = i => { $('ticker').innerHTML = `<span class="size-8 shrink-0">${dishOf(cands[i])}</span><span class="truncate">${esc(shortName(cands[i].name))}</span>`; $('ticker').classList.toggle('gold', i === gold); };
+  stage.classList.add('spinning'); SFX.go(); buzz(30);
+  const step = now => {
+    const k = ms ? Math.min(1, Math.max(0, now - t0) / ms) : 1, a = from + total * (1 - (1 - k) ** p), i = under(a);
+    turnWheel(a);
+    if (i !== last) {
+      last = i; show(i);
+      const slow = k > .62;
+      if (slow || now - lastTick > 45) { lastTick = now; SFX.tick(slow); buzz(slow ? 12 : 4); }
+      const pin = $('pin'); if (!reduce) pin.animate([{ transform: 'rotate(-24deg)' }, { transform: 'rotate(0)' }], { duration: slow ? 260 : 90, easing: 'ease-out' });
+    }
+    if (k > .66 && k < 1) { stage.classList.add('tense'); $('spinLabel').textContent = '멈춘다, 멈춘다…'; if (now - beat > 620) { beat = now; SFX.heart(); } }
+    if (k < 1) return requestAnimationFrame(step);
+    angle = a % 360; show(idx);
+    setTimeout(() => win(cands[idx], idx === gold), reduce ? 0 : 420); // 멈춘 뒤 한 박자 쉬고 터짐
+  };
+  requestAnimationFrame(step);
+}
+
+let winId = null;
+function win(it, big) {
+  spinning = false; winId = it.id; stage.classList.remove('spinning', 'tense');
+  $('spinBtn').disabled = false; $('reCands').disabled = false; $('spinLabel').textContent = '한 번 더 돌리기';
+  $('hub').innerHTML = Lunch.mascot('신난'); crowd(['명랑한', '신난', '춤추는']);
+  const here = goingTo(it.id);
+  $('pick').innerHTML = `<button type="button" data-open="${esc(it.id)}" class="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-white p-3 text-left">${tile(it, 'size-14 rounded-2xl p-1.5')}<span class="min-w-0 flex-1"><span class="block text-[12px] font-bold text-brand">${big ? '황금 칸 당첨!' : '오늘은 여기!'}</span><span class="block truncate text-[17px] font-bold text-ink">${esc(it.name)}</span><span class="block text-[13px] text-sub">${esc(it.cat)} · 도보 ${it.walk}분${here.length ? ` · ${here.length}명 가요` : ''}</span></span>${chevron}</button>`;
+  if (prefs.tab !== 'spin' || !$('sheetBg').hidden || !$('chatBg').hidden || !$('nameBg').hidden) return; // 도는 동안 다른 화면으로 갔으면 결과만 남김
+  SFX.win(big); buzz(big ? [60, 40, 60, 40, 60, 40, 220] : [50, 40, 160]);
+  $('winBg').classList.toggle('big', big);
+  $('winTag').textContent = big ? '★ 황금 칸 당첨 ★' : spinCount > 1 ? `${spinCount}번째에 만난 오늘의 점심` : '오늘의 점심은';
+  $('winDish').innerHTML = dishOf(it); $('winName').textContent = it.name;
+  $('winInfo').textContent = `${it.cat} · 도보 ${it.walk}분${here.length ? ` · 벌써 ${here.length}명이 가요` : ''}`;
+  $('winCrew').innerHTML = ['춤추는', '신난', '명랑한'].map((m, i) => `<span style="--i:${i}">${i === 1 ? Lunch.full('신난' + Lunch.parse(myEntry()?.name || prefs.name).food) : Lunch.mascot(m)}</span>`).join('');
+  $('winBits').innerHTML = reduce ? '' : Array.from({ length: big ? 90 : 48 }, (_, i) => {
+    const d = Math.random() * Math.PI * 2, r = 130 + Math.random() * 260;
+    return `<i style="background:${big && i % 3 ? GOLD : CONFETTI[i % CONFETTI.length]};--x:${(Math.cos(d) * r).toFixed()}px;--y:${(Math.sin(d) * r - 80).toFixed()}px;--r:${(Math.random() * 900 - 450).toFixed()}deg;animation-delay:${big ? (i % 3) * 380 : 0}ms"></i>`;
+  }).join('');
+  $('winBg').hidden = false; document.body.style.overflow = 'hidden'; $('winGo').focus({ preventScroll: true });
+}
+function closeWin() {
+  if ($('winBg').hidden) return;
+  $('winBg').hidden = true; $('winBits').innerHTML = ''; document.body.style.overflow = ''; moveGold(); $('spinBtn').focus({ preventScroll: true });
+}
+$('winGo').addEventListener('click', () => { const id = winId; closeWin(); openSheet(id); });
+$('winAgain').addEventListener('click', closeWin);
+$('winBg').addEventListener('click', e => { if (e.target === $('winBg')) closeWin(); });
+showSound();
 
 /* 시작 */
 let placesFail = false;
@@ -625,7 +739,7 @@ async function loadPlaces() {
 }
 async function start() {
   $('walk').value = prefs.walk; $('sort').value = prefs.sort;
-  $('logo').innerHTML = Lunch.logo(); $('hub').innerHTML = Lunch.mascot('상냥한'); $('noScene').innerHTML = tableScene([{ mascot: '배고픈' }], { empty: 2 });
+  $('logo').innerHTML = Lunch.logo(); $('hub').innerHTML = Lunch.mascot('상냥한'); crowd(['설레는', '상냥한', '유쾌한']); $('noScene').innerHTML = tableScene([{ mascot: '배고픈' }], { empty: 2 });
   renderCats(); setTab(prefs.tab || 'find'); render();
   await loadPlaces();
   render();

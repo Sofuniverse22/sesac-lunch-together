@@ -112,23 +112,30 @@
 
       <!-- 룰렛 -->
       <section data-panel="spin">
-        <div class="pt-3 pb-5">
-          <p class="text-[13px] font-semibold text-brand">고르기 어려울 때</p>
-          <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">룰렛에 맡겨 볼까요?</h1>
-          <p class="mt-1.5 text-[15px] text-sub">가게 찾기에서 고른 조건 안에서 돌려요.</p>
+        <div class="flex items-end justify-between pt-3 pb-4">
+          <div>
+            <p class="text-[13px] font-semibold text-brand">고르기 어려울 때</p>
+            <h1 class="mt-1 text-[26px] leading-tight font-bold tracking-tight">룰렛에 맡겨 볼까요?</h1>
+          </div>
+          <button type="button" id="soundBtn" aria-pressed="true" class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-sub transition active:scale-95">
+            <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5Z" fill="currentColor"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+          </button>
         </div>
-        <div class="overflow-hidden rounded-3xl bg-white px-5 pt-8 pb-6">
-          <div class="relative mx-auto aspect-square w-full max-w-[320px]">
+        <div id="stage" class="stage">
+          <div id="ticker" class="ticker" aria-hidden="true"></div>
+          <div class="wheelbox">
+            <div class="bulbs" aria-hidden="true"></div>
             <div id="wheel" role="img" aria-label="점심 룰렛" class="absolute inset-0"></div>
             <div id="hub" aria-hidden="true" class="absolute inset-[36%] rounded-full border-4 border-white bg-brand shadow-lg"></div>
-            <svg aria-hidden="true" class="absolute -top-4 left-1/2 w-9 -translate-x-1/2 drop-shadow-md" viewBox="0 0 36 40"><path d="M18 39L4 17A15 15 0 1 1 32 17Z" fill="#ff7a59"/><circle cx="18" cy="14" r="5" fill="#fff"/></svg>
+            <svg id="pin" aria-hidden="true" class="absolute -top-5 left-1/2 -ml-5 w-10 drop-shadow-md" viewBox="0 0 36 40"><path d="M18 39L4 17A15 15 0 1 1 32 17Z" fill="#ff5a4d"/><circle cx="18" cy="14" r="5" fill="#fff"/></svg>
           </div>
-          <div class="mt-5 flex min-h-9 items-center justify-between gap-2">
-            <p id="candNote" class="text-[13px] text-sub"></p>
-            <button type="button" id="reCands" class="btn-gray h-9 shrink-0 rounded-xl px-3 text-[13px]">후보 바꾸기</button>
+          <div id="crowd" class="crowd" aria-hidden="true"></div>
+          <button type="button" id="spinBtn" class="spinbtn"><i id="power" aria-hidden="true"></i><span id="spinLabel">돌리기</span></button>
+          <div id="pick" aria-live="polite" class="mt-3 empty:hidden"></div>
+          <div class="mt-3 flex min-h-9 items-center justify-between gap-2">
+            <p id="candNote" class="text-[13px] text-white"></p>
+            <button type="button" id="reCands" class="btn h-9 shrink-0 rounded-xl bg-white/15 px-3 text-[13px] text-white hover:bg-white/25">후보 바꾸기</button>
           </div>
-          <div id="pick" aria-live="polite" class="mt-2 empty:hidden"></div>
-          <button type="button" id="spinBtn" class="btn-brand mt-3 h-14 w-full text-[17px]">돌리기</button>
         </div>
       </section>
     </div>
@@ -283,6 +290,22 @@
     <h2 id="cTitle" class="mt-5 text-[22px] font-bold tracking-tight">캠퍼스 선택</h2>
     <p class="mt-1 text-[14px] text-sub">지금은 양천캠퍼스 근처 가게만 있어요.</p>
     <ul id="campusList" class="mt-4 divide-y divide-line/70 overflow-hidden rounded-2xl bg-canvas/60"></ul>
+  </div>
+</div>
+
+<!-- 룰렛 당첨 -->
+<div id="winBg" hidden class="win">
+  <div class="rays" aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="winName" class="win-in">
+    <p id="winTag" class="win-tag"></p>
+    <div class="relative mx-auto mt-4 size-52"><div id="winBits" class="bits" aria-hidden="true"></div><div id="winDish" class="win-dish" aria-hidden="true"></div></div>
+    <h2 id="winName" class="win-name"></h2>
+    <p id="winInfo" class="relative mt-2 text-[16px] font-semibold"></p>
+    <div id="winCrew" class="crowd !mt-3" aria-hidden="true"></div>
+    <div class="relative flex gap-2">
+      <button type="button" id="winAgain" class="btn h-14 flex-1 bg-ink/35 text-[16px] text-white">다시 뽑기</button>
+      <button type="button" id="winGo" class="btn h-14 flex-[1.4] bg-white text-[17px]">여기로 갈래요</button>
+    </div>
   </div>
 </div>
 

@@ -67,9 +67,27 @@ await step('서버 응답에 기기 토큰이 없음', async () => {
   const t = await (await fetch(`${BASE}/api/board?room=sesac-yangcheon`, { headers: { 'x-lunch-token': token } })).text();
   assert.ok(!t.includes(token)); assert.equal(JSON.parse(t).entries.filter(e => e.mine).length, 1);
 });
-await step('룰렛은 후보 8곳을 돌려 하나를 보여 줌', async () => {
+await step('룰렛은 후보 8곳을 돌려 하나를 크게 보여 주고, 누르면 그 가게가 열림', async () => {
   await a.click('[role=tab][data-tab=spin]'); assert.equal(await a.locator('#wheel text').count(), 8);
-  await a.click('#spinBtn'); await seen(a, '#pick [data-open]');
+  await a.focus('#spinBtn'); await a.keyboard.press('Enter'); await seen(a, '#winBg');
+  await a.keyboard.press('Escape'); await a.waitForSelector('#winBg', { state: 'hidden' });
+  await a.click('#spinBtn'); await seen(a, '#winBg');
+  const name = await a.textContent('#winName'); await a.click('#winGo'); await seen(a, '#sheetBg');
+  assert.equal(await a.textContent('#sName'), name); await a.click('#sheetClose');
+});
+await step('움직임을 켠 기기에서 꾹 눌렀다 놓으면 바늘이 가리킨 가게가 당첨됨', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route('**/cdn.jsdelivr.net/**', r => r.abort());
+  await ctx.addInitScript(() => localStorage.setItem('lt-prefs', JSON.stringify({ name: '신난핫도그', time: '12:30', walk: 12, tab: 'spin' })));
+  const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto(BASE); await p.waitForSelector('#wheel text');
+  const box = await p.locator('#spinBtn').boundingBox();
+  await p.mouse.move(box.x + 60, box.y + 20); await p.mouse.down(); await p.waitForTimeout(500); await p.mouse.up();
+  await p.locator('#winBg').waitFor({ state: 'visible', timeout: 12000 });
+  // 바늘 바로 아래에 온 칸의 이름이 당첨된 가게인지 화면 각도로 다시 계산
+  const [deg, texts, won] = await p.evaluate(() => [parseFloat(document.querySelector('#wheel').style.transform.slice(7)), [...document.querySelectorAll('#wheel text')].map(t => t.textContent), document.querySelector('#winName').textContent]);
+  const seg = 360 / texts.length, hit = texts[Math.floor((((-deg % 360) + 360) % 360) / seg)];
+  assert.ok(won.startsWith(hit.replace('…', '')), `${won} / ${hit}`);
+  await p.click('#winAgain'); await p.click('#soundBtn'); await p.reload(); await p.waitForSelector('#wheel text');
+  assert.equal(await p.getAttribute('#soundBtn', 'aria-pressed'), 'false'); await ctx.close();
 });
 await step('조건에 맞는 가게가 없으면 조건을 풀 수 있음', async () => {
   await a.click('[role=tab][data-tab=find]'); await a.fill('#q', '없는가게'); await a.click('[data-act=reset]');

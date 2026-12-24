@@ -93,6 +93,51 @@
   .confetti { @apply pointer-events-none absolute inset-0 z-10 overflow-hidden; }
   .confetti i { @apply absolute -top-3 block h-3 w-2 rounded-[2px] opacity-0; animation: fall 1.9s ease-in forwards; }
 
+  /* 룰렛 무대 */
+  .stage { @apply relative overflow-hidden rounded-3xl px-5 pt-4 pb-4 text-white; background: radial-gradient(circle at 50% 34%, #3c8bff, #1b5fd6 48%, #0f3f9c); }
+  .stage::before { content: ""; @apply absolute inset-0 bg-[#071d4d] opacity-0 transition-opacity duration-700; }
+  .stage > * { @apply relative; }
+  .stage.tense::before { @apply opacity-55; }
+  .ticker { @apply mx-auto flex h-12 w-4/5 items-center justify-center gap-2 rounded-2xl bg-[#0b2a6b] px-4 text-[17px] font-bold; }
+  .ticker.gold { @apply bg-[#ffc21f] text-ink; }
+  .wheelbox { @apply mx-auto mt-9 aspect-square w-full transition-transform duration-700; max-width: clamp(210px, 100dvh - 510px, 300px); }
+  .stage.tense .wheelbox { transform: scale(1.1); transform-origin: 50% 0; }
+  .stage.charging .wheelbox { transform: scale(.97); }
+  #wheel { will-change: transform; }
+  #pin { transform-origin: 50% 35%; }
+  .bulbs { @apply absolute -inset-2.5 rounded-full; background: #0b2a6b; }
+  .bulbs::before, .bulbs::after { content: ""; @apply absolute inset-0 rounded-full; background: repeating-conic-gradient(#ffd75e 0 5deg, transparent 5deg 30deg); animation: bulb 1.2s steps(1) infinite; }
+  .bulbs::after { transform: rotate(15deg); animation-delay: -.6s; }
+  .stage.spinning .bulbs::before, .stage.spinning .bulbs::after { animation-duration: .24s; }
+  .stage.spinning .bulbs::after { animation-delay: -.12s; }
+  .crowd { @apply pointer-events-none -mt-6 flex justify-center; }
+  .crowd > span { @apply block w-24; }
+  .stage.spinning .crowd > span, .win .crowd > span { animation: hop .42s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.17s); }
+  .stage.tense .crowd > span { animation-duration: .16s; }
+  .spinbtn { @apply relative mt-1 block h-16 w-full cursor-pointer overflow-hidden rounded-2xl text-[19px] font-bold text-ink transition select-none disabled:cursor-default; background: #ffc21f; box-shadow: 0 5px 0 #c98a00; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; }
+  .spinbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 #c98a00; }
+  .spinbtn:disabled { background: #d5dfef; box-shadow: 0 5px 0 #9fb1cd; }
+  .spinbtn i { @apply absolute inset-0 block origin-left; transform: scaleX(0); background: #ff7a59; }
+  .spinbtn span { @apply relative; }
+  .stage.charging .spinbtn span { @apply inline-block; animation: shake .12s linear infinite; }
+  #soundBtn[aria-pressed="true"] .off, #soundBtn[aria-pressed="false"] .on { display: none; }
+
+  /* 룰렛 당첨 화면 */
+  .win { @apply fixed inset-0 z-50 flex items-center justify-center overflow-hidden px-5 text-white; background: #1b64da; animation: flash .5s ease-out; }
+  .win.big { background: #f0a000; }
+  .rays { @apply pointer-events-none absolute top-1/2 left-1/2 aspect-square w-[260vmax] -translate-1/2; background: repeating-conic-gradient(rgba(255, 255, 255, .13) 0 10deg, transparent 10deg 20deg); animation: rays 14s linear infinite; }
+  .win-in { @apply relative w-full max-w-[400px] text-center; }
+  .win-tag { @apply mx-auto w-max rounded-full bg-white px-4 py-1.5 text-[15px] font-bold text-brand-dark; }
+  .win.big .win-tag { @apply bg-ink text-[#ffd75e]; }
+  .win.big #winInfo, .win.big .win-name { @apply text-ink; }
+  #winGo { @apply text-brand-dark; }
+  .win.big #winGo { @apply text-ink; }
+  .win-dish { @apply relative; animation: slam .62s cubic-bezier(.2, 1.4, .35, 1) both; }
+  .win-dish svg { @apply w-full; filter: drop-shadow(0 14px 14px rgba(8, 30, 80, .28)); }
+  .win-name { @apply relative mt-1 text-[32px] leading-tight font-extrabold tracking-tight; animation: popin .45s .22s cubic-bezier(.2, 1.7, .4, 1) both; }
+  .bits { @apply absolute top-1/2 left-1/2; }
+  .bits i { @apply absolute block h-4 w-2.5 rounded-[3px] opacity-0; animation: burst 1.7s cubic-bezier(.1, .8, .3, 1) both; }
+
   /* 토글 스위치 */
   .switch { @apply relative h-7 w-12 flex-none cursor-pointer appearance-none rounded-full bg-[#d1d6db] transition; }
   .switch::after { content: ""; @apply absolute top-1 left-1 size-5 rounded-full bg-white shadow transition; }
@@ -111,6 +156,13 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes bulb { 0% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes hop { to { transform: translateY(-12px); } }
+@keyframes shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@keyframes flash { from { filter: brightness(3); } }
+@keyframes rays { to { rotate: 360deg; } }
+@keyframes slam { 0% { transform: scale(3.2) rotate(-24deg); opacity: 0; } 45% { opacity: 1; } 60% { transform: scale(.86, .8); } }
+@keyframes burst { 0% { opacity: 1; transform: none; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 190px)) rotate(var(--r)); } }
 @keyframes bob { 50% { transform: scale(1.025, .965); } }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
 @keyframes popin { from { transform: scale(.7); opacity: 0; } }
