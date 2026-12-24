@@ -8,6 +8,7 @@
     "dev": "node dev-server.js",
     "build:css": "tailwindcss -i ./src/input.css -o ./style.css --minify",
     "watch:css": "tailwindcss -i ./src/input.css -o ./style.css --watch",
+    "test": "node tools/check.mjs",
     "shots": "node tools/screenshots.mjs"
   },
   "engines": {

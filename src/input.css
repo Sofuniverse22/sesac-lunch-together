@@ -24,7 +24,8 @@
 @layer base {
   :root { color-scheme: light; }
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-canvas font-sans text-ink antialiased; letter-spacing: -0.01em; overflow-x: clip; }
+  body { @apply bg-canvas font-sans text-ink antialiased; letter-spacing: -0.01em; overflow-x: clip; word-break: keep-all; overflow-wrap: anywhere; }
+  p, h1, h2 { text-wrap: pretty; }
   button, a, input, select { -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
   [hidden] { display: none !important; }
@@ -37,9 +38,11 @@
   [data-panel].on { display: block; animation: rise .22s ease-out; }
 
   .chip { @apply h-9 flex-none cursor-pointer rounded-full bg-white px-3.5 text-sm font-semibold text-sub transition active:scale-95; }
+  #cats .chip { @apply inline-flex items-center gap-1.5; }
   .chip[aria-pressed="true"] { @apply bg-ink text-white; }
 
   .times button { @apply h-11 cursor-pointer rounded-xl bg-canvas text-[15px] font-medium text-sub transition active:scale-95; }
+  .times button:disabled { @apply cursor-default opacity-35; }
   .times button[aria-pressed="true"] { @apply bg-brand font-bold text-white; }
 
   #sJoin.leave { @apply bg-canvas text-sub hover:bg-line; }
@@ -50,6 +53,45 @@
 
   .toast { @apply pointer-events-none fixed bottom-40 left-1/2 z-[60] w-max max-w-[calc(100%-40px)] -translate-x-1/2 translate-y-3 rounded-2xl bg-ink/90 px-4 py-3 text-sm font-medium text-white opacity-0 shadow-xl backdrop-blur transition duration-200; }
   .toast.show { @apply translate-y-0 opacity-100; }
+
+  /* 밥상 장면: 캐릭터가 상 뒤에 둘러앉음 */
+  .hero { background: linear-gradient(180deg, #2f7ff4, #1f6be4); }
+  .hero .scene { background: none; }
+  .scene { @apply relative overflow-hidden pt-7; background: linear-gradient(180deg, #d9eaff, #eef6ff); --s: 84px; }
+  .scene.n1, .scene.n2 { --s: 96px; }
+  .scene.n4 { --s: 76px; }
+  .scene.n5 { --s: 66px; }
+  .scene.big { @apply pt-14; --s: 118px; }
+  .scene.big.n4 { --s: 88px; }
+  .scene.big.n5 { --s: 72px; }
+  .seats { @apply relative flex items-end justify-center; }
+  .seat { @apply relative block flex-none; width: var(--s); }
+  button.seat { @apply cursor-pointer; }
+  .seat svg.lunch-char { @apply block w-full; }
+  .hole { @apply mx-auto mb-[26%] grid place-items-center rounded-full border-2 border-dashed border-brand/45 bg-white/50 text-brand transition; width: 62%; aspect-ratio: 1; }
+  .hole svg { @apply w-2/5; }
+  button.seat:hover .hole { @apply bg-white; }
+  .hero .hole { @apply border-white/70 bg-white/15 text-white; }
+  .metag { @apply absolute -top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-[11px] leading-tight font-bold text-white; }
+  .sang { @apply relative -mt-4 flex h-15 items-start justify-center gap-3 pt-2.5; }
+  .sang i { @apply absolute -inset-x-[14%] top-0 block h-32 rounded-[50%] bg-white; box-shadow: 0 -2px 10px rgba(30, 80, 160, .12); }
+  .sang > span { @apply relative; }
+  .dishes { @apply flex gap-1; }
+  .dish { @apply block w-13; }
+  .side { @apply mt-3 block w-4; }
+  .side.wide { @apply mt-4 w-8; }
+  .scene.big .sang { @apply h-22 gap-5 pt-3; }
+  .scene.big .dish { @apply w-19; }
+  .scene.big .side { @apply mt-6 w-6; }
+  .scene.big .side.wide { @apply w-11; }
+  .more { @apply absolute right-3 bottom-3 rounded-full bg-ink/80 px-2.5 py-1 text-[12px] font-bold text-white; }
+  .lunch-char .bob { transform-origin: 60px 110px; animation: bob 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -.7s); }
+  .lunch-char .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; animation-delay: calc(var(--i, 0) * -1.3s); }
+  .pop { animation: popin .32s cubic-bezier(.2, 1.5, .4, 1); }
+  .popin { animation: popin .36s cubic-bezier(.2, 1.5, .4, 1); }
+  .skel { background: linear-gradient(90deg, #eef1f4 25%, #f8f9fb 50%, #eef1f4 75%) 0 0 / 200% 100%; animation: skel 1.2s linear infinite; }
+  .confetti { @apply pointer-events-none absolute inset-0 z-10 overflow-hidden; }
+  .confetti i { @apply absolute -top-3 block h-3 w-2 rounded-[2px] opacity-0; animation: fall 1.9s ease-in forwards; }
 
   /* 토글 스위치 */
   .switch { @apply relative h-7 w-12 flex-none cursor-pointer appearance-none rounded-full bg-[#d1d6db] transition; }
@@ -69,5 +111,10 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes bob { 50% { transform: scale(1.025, .965); } }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+@keyframes popin { from { transform: scale(.7); opacity: 0; } }
+@keyframes skel { to { background-position: -200% 0; } }
+@keyframes fall { 0% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), 340px) rotate(var(--r)); } }
 @keyframes sheet { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
