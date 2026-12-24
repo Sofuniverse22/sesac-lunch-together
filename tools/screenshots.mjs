@@ -10,7 +10,11 @@ import config from '../shots.config.mjs';
 const PORT = 3456, BASE = `http://localhost:${PORT}`, OUT = 'docs/screenshots';
 const env = { ...process.env, PORT: String(PORT) };
 for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) delete env[k];
-const server = spawn('node', ['dev-server.js'], { env, stdio: 'ignore' });
+// 찍는 시각과 상관없이 늘 점심 무렵(config.clock, 한국 시간)으로 보이게 서버와 화면의 시계를 함께 옮겨요.
+const kst = new Date(Date.now() + 9 * 3600 * 1000), [hh, mm] = (config.clock || '12:05').split(':').map(Number);
+const shift = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), hh, mm) - kst.getTime();
+const clockJs = `{ const D = Date, now = D.now.bind(D); globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(now() + ${shift}); } static now() { return now() + ${shift}; } }; }`;
+const server = spawn('node', ['--import', 'data:text/javascript,' + encodeURIComponent(clockJs), 'dev-server.js'], { env, stdio: 'ignore' });
 const stop = () => { try { server.kill(); } catch {} };
 process.on('exit', stop);
 
@@ -34,13 +38,15 @@ try {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-    locale: 'ko-KR', timezoneId: 'Asia/Seoul',
+    locale: 'ko-KR', timezoneId: 'Asia/Seoul', reducedMotion: config.motion ? 'no-preference' : 'reduce',
   });
+  await ctx.addInitScript(clockJs);
   if (config.storage) await ctx.addInitScript(s => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, config.storage);
   for (const scene of config.scenes) {
     const page = await ctx.newPage();
     await page.goto(BASE + (scene.path || '/'), { waitUntil: 'networkidle' });
     await page.waitForTimeout(600);
+    await page.evaluate(() => document.fonts.ready);
     if (scene.run) await scene.run(page);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}/${scene.name}.png` });

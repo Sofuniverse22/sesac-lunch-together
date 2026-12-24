@@ -1,0 +1,102 @@
+// 두 사람이 함께 쓰는 흐름을 로컬 서버와 실제 브라우저로 확인해요: npm test
+// 메모리 저장으로만 돌아서 운영 기록은 건드리지 않아요.
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const PORT = 3457, BASE = `http://localhost:${PORT}`;
+const env = { ...process.env, PORT: String(PORT) };
+for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']) delete env[k];
+const server = spawn('node', ['dev-server.js'], { env, stdio: 'ignore' });
+process.on('exit', () => server.kill());
+for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE)).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
+
+const browser = await chromium.launch();
+const errors = [];
+const visit = async (path = '/', { name, width = 390 } = {}) => {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', reducedMotion: 'reduce' });
+  await ctx.route('**/cdn.jsdelivr.net/**', r => r.abort());
+  // 글자로 심은 값은 첫 방문에만 넣어 앱이 저장한 값을 덮지 않음
+  if (name) await ctx.addInitScript(n => { if (!localStorage.getItem('lt-prefs')) localStorage.setItem('lt-prefs', JSON.stringify({ name: n, time: '12:30', walk: 12 })); }, name);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(BASE + path);
+  await page.waitForSelector('#list [data-open]');
+  return page;
+};
+const ok = [], step = async (label, fn) => { await fn(); ok.push(label); console.log('✓', label); };
+const seen = (p, sel) => p.locator(sel).waitFor({ state: 'visible', timeout: 5000 });
+const join = async (p, id) => { await p.click(`#list [data-open="${id}"]`); await p.click('#sJoin'); };
+
+let a, b;
+await step('처음 온 사람은 닉네임 캐릭터를 먼저 봄, 공유 링크의 가게는 그다음 열림', async () => {
+  const p = await visit('/?place=p08');
+  await seen(p, '#nameChar svg'); await p.click('#nameOk');
+  assert.equal(await p.textContent('#sName'), '정칼국수'); await p.context().close();
+});
+await step('첫 사람이 자리를 잡으면 축하 화면이 뜸', async () => {
+  a = await visit('/', { name: '상냥한치즈김밥' });
+  await join(a, 'p01'); await seen(a, '#doneBg');
+  assert.match(await a.textContent('#doneTitle'), /첫 자리/); await a.click('#doneClose');
+});
+await step('닉네임이 겹친 두 번째 사람은 남의 자리가 내 것으로 보이지 않고, 새 이름을 권함', async () => {
+  b = await visit('/', { name: '상냥한치즈김밥' });
+  assert.equal(await b.locator('#mybar').isVisible(), false);
+  await join(b, 'p01'); await seen(b, '#nameBg');
+  await b.fill('#nameInput', '배고픈떡볶이'); await b.click('#nameOk');
+  await b.click('#sJoin'); await seen(b, '#doneBg');
+  assert.match(await b.textContent('#doneTitle'), /2명/);
+});
+await step('두 사람이 채팅을 주고받음', async () => {
+  await b.click('#doneBg [data-act="chat"]'); await seen(b, '#chatBg');
+  await b.click('[data-act="say"] >> nth=0'); await b.waitForSelector('#cList >> text=1층 로비에서 만나요');
+  await a.reload(); await a.waitForSelector('#mybar [data-act="chat"]'); await a.click('#mybar [data-act="chat"]');
+  await a.waitForSelector('#cList >> text=1층 로비에서 만나요');
+  await a.fill('#chatInput', '좋아요 <b>지금</b> 갈게요'); await a.press('#chatInput', 'Enter');
+  await b.waitForSelector('#cList >> text=갈게요', { timeout: 6000 });
+  assert.equal(await b.locator('#cList b').count(), 0);
+  await a.click('#chatClose'); await b.click('#chatClose');
+});
+await step('닉네임을 바꾸면 모임의 이름도 바뀜', async () => {
+  await a.click('#meChip'); await a.fill('#nameInput', '우리반장'); await a.click('#nameOk');
+  await a.waitForSelector('#nameBg', { state: 'hidden' }); await a.click('[role=tab][data-tab=today]');
+  assert.match(await a.textContent('#groups'), /우리반장/);
+});
+await step('서버 응답에 기기 토큰이 없음', async () => {
+  const token = await a.evaluate(() => JSON.parse(localStorage.getItem('lt-token')));
+  const t = await (await fetch(`${BASE}/api/board?room=sesac-yangcheon`, { headers: { 'x-lunch-token': token } })).text();
+  assert.ok(!t.includes(token)); assert.equal(JSON.parse(t).entries.filter(e => e.mine).length, 1);
+});
+await step('룰렛은 후보 8곳을 돌려 하나를 보여 줌', async () => {
+  await a.click('[role=tab][data-tab=spin]'); assert.equal(await a.locator('#wheel text').count(), 8);
+  await a.click('#spinBtn'); await seen(a, '#pick [data-open]');
+});
+await step('조건에 맞는 가게가 없으면 조건을 풀 수 있음', async () => {
+  await a.click('[role=tab][data-tab=find]'); await a.fill('#q', '없는가게'); await a.click('[data-act=reset]');
+  assert.equal(await a.locator('#list [data-open]').count(), 38);
+});
+await step('연결이 끊기면 알려 주고, 이어지면 사라짐', async () => {
+  const wake = () => a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await a.context().setOffline(true); await wake(); await seen(a, '#banner'); assert.match(await a.textContent('#banner'), /끊겼어요/);
+  await a.context().setOffline(false); await wake(); await a.waitForSelector('#banner', { state: 'hidden' });
+});
+await step('처음부터 서버에 못 닿으면 미리보기로 넘어가지 않고 끊김을 알림', async () => {
+  const ctx = await browser.newContext(); await ctx.route('**/api/**', r => r.abort()); const p = await ctx.newPage();
+  await p.goto(BASE); await p.waitForFunction(() => /끊겼어요/.test(document.querySelector('#banner').textContent)); await ctx.close();
+});
+await step('취소하면 자리가 빔', async () => {
+  await a.click('#mybar [data-act=leave]'); await a.waitForSelector('#mybar', { state: 'hidden' });
+});
+await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {
+  for (const width of [320, 360, 430, 1280]) {
+    const p = await visit('/', { name: '깜짝놀란오므라이스', width });
+    for (const t of ['find', 'today', 'spin']) {
+      await p.click(`[role=tab][data-tab=${t}]`);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${t}`);
+    }
+    await p.context().close();
+  }
+});
+assert.deepEqual(errors, []);
+await browser.close(); server.kill();
+console.log(`모두 통과 (${ok.length}개)`);

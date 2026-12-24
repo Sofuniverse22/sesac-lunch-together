@@ -24,13 +24,13 @@ const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().
 const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const cleanTime = s => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(s)) ? String(s) : '');
 
-async function readBoard(room) {
+async function readBoard(room, token = '') {
   const date = todayKST();
   const raw = await hgetall(`lunch:${room}:${date}`);
-  const entries = Object.values(raw).map(v => {
+  const entries = Object.entries(raw).map(([t, v]) => {
     try {
       const e = JSON.parse(v);
-      return { name: e.name, placeId: e.placeId, time: e.time, at: e.at }; // 토큰은 돌려주지 않음
+      return { name: e.name, placeId: e.placeId, time: e.time, at: e.at, ...(token && t === token && { mine: true }) }; // 토큰은 돌려주지 않고 내 것인지만 알려 줌
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => a.at - b.at);
   const rawPrices = await hgetall(`lunch:${room}:prices`);
@@ -85,7 +85,7 @@ export default async function handler(req, res) {
     const room = String(q.room || '').toLowerCase();
     if (!ROOM_RE.test(room)) return res.status(400).json({ error: '방 이름은 영문 소문자·숫자·하이픈 3~24자예요.' });
 
-    if (req.method === 'GET') return res.status(200).json(await readBoard(room));
+    if (req.method === 'GET') return res.status(200).json(await readBoard(room, String(req.headers?.['x-lunch-token'] || '')));
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET 또는 POST만 돼요.' });
 
     const token = String(q.token || '');
@@ -170,7 +170,7 @@ export default async function handler(req, res) {
     } else {
       return res.status(400).json({ error: '알 수 없는 요청이에요.' });
     }
-    return res.status(200).json(await readBoard(room));
+    return res.status(200).json(await readBoard(room, token));
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: '저장소에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.' });
