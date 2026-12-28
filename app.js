@@ -91,12 +91,19 @@ const preview = {
   },
 };
 
+const NET_FAIL = '서버에 닿지 못했어요. 인터넷을 확인하고 다시 눌러 주세요';
+// 10초 안에 답이 없으면 끊고 알림. 브라우저의 영어 오류 문구는 보여 주지 않음
+async function request(url, opt = {}) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
+  try { const res = await fetch(url, { ...opt, signal: stop.signal }); return { res, data: await res.json().catch(e => { if (stop.signal.aborted) throw e; return null; }) }; }
+  catch { throw Object.assign(new Error(NET_FAIL), { net: true }); }
+  finally { clearTimeout(timer); }
+}
 async function api(method, body) {
   if (mode === 'preview') return method === 'GET' ? preview.get() : preview.post(body);
-  const res = await fetch(method === 'GET' ? `/api/board?room=${encodeURIComponent(room)}` : '/api/board',
+  const { res, data } = await request(method === 'GET' ? `/api/board?room=${encodeURIComponent(room)}` : '/api/board',
     method === 'GET' ? { headers: { 'x-lunch-token': token } } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, nostat, ...body }) });
-  const data = await res.json().catch(() => null);
-  if (!data) throw Object.assign(new Error('no api'), { noApi: true });
+  if (!data) throw Object.assign(new Error(NET_FAIL), { noApi: true });
   if (!res.ok) throw Object.assign(new Error(data.error || '요청을 처리하지 못했어요.'), { server: true });
   serverOk = true;
   return data;
@@ -119,11 +126,44 @@ function storeBanner() {
   setBanner(offline ? '연결이 끊겼어요. 다시 이어지면 바로 불러올게요.' : mode === 'preview' ? '미리보기예요. 고른 내용은 이 기기에만 저장돼요.' : '');
 }
 let toastTimer;
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
+function toast(t, undo) { // undo를 주면 "되돌리기" 버튼이 6초 동안 같이 나옴
+  const el = $('toast'), hide = () => el.classList.remove('show', 'act');
+  el.textContent = t; el.classList.add('show'); el.classList.toggle('act', !!undo);
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = '되돌리기'; b.onclick = () => { hide(); undo(); }; el.append(b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, undo ? 6000 : 2400);
+}
+
+/* 아래에서 올라오는 창들. 열려 있으면 뒤 화면은 못 누르게 하고, 휴대폰 뒤로 가기는 앱을 나가는 대신 맨 위 창을 닫음 */
+const LAYERS = { winBg: () => closeWin(), nameBg: () => closeName(), chatBg: () => closeChat(), doneBg: () => closeDone(), campusBg: () => closeCampus(), sheetBg: () => closeSheet() }; // 위에 있는 창부터
+const topLayer = () => Object.keys(LAYERS).find(id => !$(id).hidden);
+function closeTop() { const id = topLayer(); if (id) LAYERS[id](); return !!id; }
+function layer(id, open) {
+  $(id).hidden = !open;
+  const top = topLayer();
+  document.body.style.overflow = top ? 'hidden' : '';
+  for (const el of document.body.children) if (el.id !== 'toast') el.inert = !!top && el.id !== top;
+  queueMicrotask(syncBack);
+}
+// 창이 하나라도 열려 있는 동안만 방문 기록을 한 칸 더 둠. history.back()은 나중에 끝나므로 끝날 때까지 기다렸다 다시 맞춤
+let backArmed = false, backWaiting = false;
+function syncBack() {
+  if (backWaiting) return;
+  if (topLayer() && !backArmed) { history.pushState({ layer: true }, ''); backArmed = true; }
+  else if (!topLayer() && backArmed) { backWaiting = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  backArmed = false;
+  if (backWaiting) backWaiting = false; else closeTop();
+  syncBack();
+});
+history.scrollRestoration = 'manual';
+if (history.state?.layer) { backWaiting = true; history.back(); } // 창을 연 채 새로고침한 경우
 
 let lastBoard = '', ready = false;
+let sending = false, writes = 0;
 async function refresh() {
-  try { board = await api('GET'); offline = false; }
+  const at = writes;
+  try { const b = await api('GET'); if (sending || at !== writes) return; board = b; offline = false; } // 그사이 내가 바꾼 게 있으면 옛 현황으로 덮지 않음
   catch (e) {
     // 서버가 아예 없는 곳(파일만 연 경우)에서만 미리보기로. 인터넷이 끊긴 것은 연결 끊김으로 알려요.
     if (e.noApi && !serverOk) { mode = 'preview'; board = await preview.get(); }
@@ -136,9 +176,13 @@ async function refresh() {
   lastBoard = sig;
   storeBanner(); render();
 }
-async function send(body, okText) {
-  try { board = await api('POST', body); if (okText) toast(okText); }
+async function send(body, okText, undo) {
+  dupName = false;
+  if (sending) return false; // 두 번 눌러도 한 번만 보냄
+  sending = true; writes++; document.body.classList.add('sending');
+  try { board = await api('POST', body); if (okText) toast(okText, undo); }
   catch (e) { dupName = /닉네임/.test(e.message); toast(e.message); return false; }
+  finally { sending = false; document.body.classList.remove('sending'); }
   offline = false; storeBanner(); render(); return true;
 }
 
@@ -175,12 +219,13 @@ function filtered() {
   const q = query.trim().toLowerCase();
   const list = places.filter(p => p.walk <= prefs.walk
     && (prefs.cat === '전체' || p.cat === prefs.cat)
-    && (!prefs.cheap || (priceOf(p.id) != null && priceOf(p.id) <= VOUCHER))
+    && (!prefs.cheap || priceOf(p.id) == null || priceOf(p.id) <= VOUCHER)
     && (!q || p.name.toLowerCase().includes(q)));
   const hot = id => goingTo(id).length;
   if (prefs.sort === 'hot') list.sort((a, b) => hot(b.id) - hot(a.id) || a.walk - b.walk);
   else if (prefs.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   else list.sort((a, b) => a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
+  if (prefs.cheap) list.sort((a, b) => (priceOf(a.id) == null) - (priceOf(b.id) == null)); // 가격이 확인된 가게 먼저
   return list;
 }
 function groups() {
@@ -225,7 +270,9 @@ function render() {
   $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '혼자든 같이든, 걸어갈 수 있는 가게를 골라 보세요';
   $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '배고픈' }], { dishes: places.slice(0, 3) });
 
-  const list = filtered();
+  const list = filtered(), known = list.filter(p => priceOf(p.id) != null).length;
+  $('cheapNote').hidden = !prefs.cheap || !list.length || known === list.length;
+  $('cheapNote').textContent = known ? `1만원 이내로 확인된 ${known}곳을 먼저 보여 드려요. 나머지는 아직 가격을 몰라요.` : '아직 가격을 아는 가게가 없어요. 드신 메뉴의 가격을 한줄평에 남기면 여기서 걸러져요.';
   $('count').textContent = places.length ? `${list.length}곳` : '';
   $('list').innerHTML = !places.length ? (placesFail
     ? '<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">가게 목록을 못 불러왔어요</p><p class="mt-1 text-[14px] text-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p><button type="button" data-act="reload" class="btn-soft mt-4 h-11 px-5 text-[15px]">다시 불러오기</button></li>'
@@ -363,11 +410,11 @@ function openSheet(id) {
   $('sCrew').classList.toggle('-order-1', goingTo(id).length > 0); // 가는 사람이 있으면 사람 먼저, 없으면 가게 정보 먼저. 보는 도중에는 안 바꿈
   revAll = false; $('sRevForm').hidden = true; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
   fillSheet(id);
-  $('sheetBg').hidden = false; document.body.style.overflow = 'hidden';
+  layer('sheetBg', true);
   $('sheetClose').focus();
 }
 function closeSheet() {
-  $('sheetBg').hidden = true; document.body.style.overflow = ''; openId = null;
+  layer('sheetBg', false); openId = null;
   lastFocus?.focus?.();
 }
 
@@ -375,14 +422,14 @@ let afterName = null; // 닉네임을 정한 다음 이어서 할 일 (처음 "�
 /* 닉네임: 처음엔 랜덤으로 정하고, 언제든 바꿀 수 있음. 식당만 보는 사람에게는 묻지 않음 */
 const showNameChar = () => { const v = $('nameInput').value.trim(); $('nameChar').innerHTML = v ? Lunch.full(v, 'pop') : Lunch.mascot('배고픈', 'pop'); $('nameChar').style.background = v ? Lunch.bg(v) : '#5aa5ff'; };
 function openName(suggest, welcome = false) {
-  $('nameInput').value = suggest || prefs.name; $('nameBg').hidden = false;
+  $('nameInput').value = suggest || prefs.name; layer('nameBg', true);
   $('nTitle').textContent = welcome ? '반가워요! 오늘부터 이 이름이에요' : '닉네임 바꾸기';
   $('nSub').textContent = welcome ? '동기들에게 이 캐릭터로 보여요. 마음에 들 때까지 다시 뽑아 보세요.' : '이름대로 캐릭터가 바뀌어요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.';
   $('nameOk').textContent = welcome ? '이 이름으로 같이 가기' : '이 닉네임으로 할게요';
   showNameChar();
-  if (welcome) $('nameOk').focus(); else { $('nameInput').focus(); $('nameInput').select(); }
+  if (welcome || !matchMedia('(pointer: fine)').matches) $('nameOk').focus(); else { $('nameInput').focus(); $('nameInput').select(); }
 }
-const closeName = () => { $('nameBg').hidden = true; afterName = null; };
+const closeName = () => { layer('nameBg', false); afterName = null; };
 $('reroll').addEventListener('click', () => { $('nameInput').value = randomName($('nameInput').value); showNameChar(); });
 $('nameInput').addEventListener('input', showNameChar);
 $('nameClose').addEventListener('click', closeName);
@@ -412,7 +459,7 @@ document.addEventListener('click', e => {
   if (b.dataset.cat) { prefs.cat = b.dataset.cat; savePrefs(); renderCats(); render(); return; }
   if (b.dataset.time) { sheetTime = b.dataset.time; prefs.time = sheetTime; savePrefs(); fillSheet(openId); return; }
   const act = b.dataset.act;
-  if (act === 'leave') send({ action: 'leave' }, '오늘 선택을 취소했어요');
+  if (act === 'leave') leaveToday();
   if (act === 'chat') { closeDone(); openChat(); }
   if (act === 'invite') invite();
   if (act === 'reload') loadPlaces().then(refresh).then(render);
@@ -421,11 +468,15 @@ document.addEventListener('click', e => {
 });
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('winBg').hidden) closeWin(); else if (!$('chatBg').hidden) closeChat(); else if (!$('doneBg').hidden) closeDone(); else if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTop(); });
 $('sJoin').addEventListener('click', joinHere);
+function leaveToday() {
+  const was = myEntry(); if (!was) return false;
+  return send({ action: 'leave' }, '오늘 선택을 취소했어요', () => send({ action: 'join', name: was.name, placeId: was.placeId, time: was.time }, '다시 자리를 잡았어요'));
+}
 async function joinHere() {
   const p = placeById(openId); if (!p) return;
-  if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
+  if ($('sJoin').dataset.mode === 'leave') { if (await leaveToday()) closeSheet(); return; }
   if (prefs.fresh && !myEntry()) { openName(prefs.name, true); afterName = joinHere; return; }
   const before = myEntry(), moved = before?.placeId !== p.id; // 시간만 바꾸면 짧게 알리고, 새로 앉으면 축하 화면
   if (await send({ action: 'join', name: before?.name || prefs.name, placeId: openId, time: sheetTime }, moved ? '' : `${sheetTime} 출발로 바꿨어요`)) { closeSheet(); if (moved) openDone(); }
@@ -442,9 +493,9 @@ function openDone() {
   $('doneTime').textContent = `${me.time} 출발${leftText(me.time) && toMin(me.time) > nowMin() ? ` · ${toMin(me.time) - nowMin()}분 남음` : ''}`;
   $('doneTip').textContent = n > 1 ? '어디서 만날지 채팅으로 정해 보세요.' : '단톡방에 알리면 같이 갈 사람을 찾기 쉬워요.';
   $('confetti').innerHTML = Array.from({ length: 26 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${CONFETTI[i % CONFETTI.length]};animation-delay:${Math.random() * 700}ms;--r:${(i * 67) % 360}deg;--x:${((i * 29) % 60) - 30}px"></i>`).join('');
-  $('doneBg').hidden = false; document.body.style.overflow = 'hidden'; $('doneInvite').focus({ preventScroll: true });
+  layer('doneBg', true); $('doneInvite').focus({ preventScroll: true });
 }
-function closeDone() { if ($('doneBg').hidden) return; $('doneBg').hidden = true; $('confetti').innerHTML = ''; document.body.style.overflow = ''; }
+function closeDone() { if ($('doneBg').hidden) return; layer('doneBg', false); $('confetti').innerHTML = ''; }
 $('doneClose').addEventListener('click', closeDone);
 $('doneBg').addEventListener('click', e => { if (e.target === $('doneBg')) closeDone(); });
 async function invite() {
@@ -459,8 +510,8 @@ async function invite() {
 $('campusBtn').textContent = `SeSAC ${CAMPUS.name}`;
 $('campusList').innerHTML = CAMPUSES.map(c => `<li class="flex items-center gap-3 px-4 py-4"><span class="grid size-10 place-items-center rounded-xl bg-brand-soft text-[15px] font-bold text-brand" aria-hidden="true">${esc(c.name[0])}</span><span class="min-w-0 flex-1"><span class="block text-[16px] font-semibold">SeSAC ${esc(c.name)}</span><span class="block text-[13px] text-mute">${esc(c.area)} 근처 · 식권 ${(c.voucher / 10000)}만원</span></span>${c.id === CAMPUS.id ? '<span class="rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">이용 중</span>' : ''}</li>`).join('')
   + '<li class="flex items-center gap-3 px-4 py-4 opacity-60"><span class="grid size-10 place-items-center rounded-xl bg-canvas text-[18px] text-mute" aria-hidden="true">+</span><span class="min-w-0 flex-1"><span class="block text-[16px] font-semibold">다른 캠퍼스</span><span class="block text-[13px] text-mute">우리 캠퍼스 근처 가게도 곧 추가할게요</span></span><span class="rounded-full bg-canvas px-2.5 py-1 text-xs font-bold text-sub">업데이트 예정</span></li>';
-const closeCampus = () => { $('campusBg').hidden = true; };
-$('campusBtn').addEventListener('click', () => { $('campusBg').hidden = false; $('campusClose').focus(); });
+const closeCampus = () => { layer('campusBg', false); };
+$('campusBtn').addEventListener('click', () => { layer('campusBg', true); $('campusClose').focus(); });
 $('campusClose').addEventListener('click', closeCampus);
 $('campusBg').addEventListener('click', e => { if (e.target === $('campusBg')) closeCampus(); });
 $('sLinkToggle').addEventListener('click', () => { const f = $('sLinkForm'); f.hidden = !f.hidden; if (!f.hidden) $('sLinkInput').focus(); });
@@ -482,21 +533,20 @@ $('sRevForm').addEventListener('submit', e => {
   if (!menu) { toast('먹은 메뉴를 적어 주세요'); $('sRevMenu').focus(); return; }
   if (!revTaste) { toast('맛이 어땠는지 골라 주세요'); return; }
   if (price != null && !(price >= 1000 && price <= 100000)) { toast('가격은 1,000원에서 100,000원 사이로 적어 주세요'); return; }
-  const id = openId;
-  send({ action: 'review', placeId: id, menu, price, taste: revTaste, text, name: prefs.name }, '한줄평을 남겼어요').then(ok => {
-    if (!ok) return;
-    const mineNow = reviewsOf(id).filter(r => r.name === prefs.name && r.menu === menu).sort((a, b) => b.at - a.at)[0];
-    if (mineNow) { myReviews[id] = mineNow.at; ls.set('lt-my-reviews', myReviews); }
-    if (openId === id) openRevForm(false);
-  });
+  saveReview(openId, { menu, price, taste: revTaste, text, name: prefs.name }, '한줄평을 남겼어요');
 });
-$('sRevDelete').addEventListener('click', () => {
-  const id = openId;
-  send({ action: 'unreview', placeId: id }, '한줄평을 지웠어요').then(ok => {
-    if (!ok) return;
-    delete myReviews[id]; ls.set('lt-my-reviews', myReviews);
-    if (openId === id) openRevForm(false);
-  });
+async function saveReview(id, r, okText) {
+  if (!await send({ action: 'review', placeId: id, ...r }, okText)) return;
+  const mineNow = reviewsOf(id).filter(x => x.name === r.name && x.menu === r.menu).sort((a, b) => b.at - a.at)[0];
+  if (mineNow) { myReviews[id] = mineNow.at; ls.set('lt-my-reviews', myReviews); }
+  if (openId === id) openRevForm(false);
+}
+$('sRevDelete').addEventListener('click', async () => {
+  const id = openId, was = myReviewOf(id);
+  const undo = was && (() => saveReview(id, { menu: was.menu, price: was.price, taste: was.taste, text: was.text, name: was.name }, '한줄평을 되살렸어요'));
+  if (!await send({ action: 'unreview', placeId: id }, '한줄평을 지웠어요', undo)) return;
+  delete myReviews[id]; ls.set('lt-my-reviews', myReviews);
+  if (openId === id) openRevForm(false);
 });
 $('meChip').addEventListener('click', () => openName());
 $('share').addEventListener('click', () => {
@@ -510,12 +560,12 @@ $('cheap').addEventListener('click', () => { prefs.cheap = !prefs.cheap; savePre
 $('walkChip').addEventListener('click', () => { const open = $('walkBox').hidden; $('walkBox').hidden = !open; $('walkChip').setAttribute('aria-expanded', open); });
 
 /* 모임 채팅 */
-let chatId = null, chatTimer = null, chatLast = null;
+let chatId = null, chatTimer = null, chatLast = null, saying = false;
+const desk = matchMedia('(pointer: fine)').matches; // 휴대폰에서는 누르기 전에 자판이 올라와 화면을 가리지 않게 함
 async function chatApi(body) {
   if (mode === 'preview') return preview.post(body);
-  const res = await fetch('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, nostat, ...body }) });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error || '채팅을 불러오지 못했어요.');
+  const { res, data } = await request('/api/board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, token, nostat, ...body }) });
+  if (!res.ok || !data) throw Object.assign(new Error(data?.error || NET_FAIL), { out: res.status === 403 });
   return data;
 }
 function timeOf(t) { const d = new Date(t + 9 * 3600 * 1000); return d.toISOString().slice(11, 16); } // 한국 시간
@@ -545,33 +595,36 @@ function fillChatHead() {
 async function pollChat(first) {
   if (!chatId) return;
   try { const d = await chatApi({ action: 'chat', placeId: chatId }); d._polled = !first; renderChat(d); }
-  catch (e) { toast(e.message); closeChat(); }
+  catch (e) { // 잠깐 끊긴 것으로 쓰던 글을 잃지 않게, 모임에서 빠졌을 때만 닫음
+    if (e.out) { toast(e.message); closeChat(); }
+    else if (chatId && chatLast === null) $('cList').innerHTML = '<li class="py-10 text-center text-[14px] text-sub">아직 못 불러왔어요. 연결되면 바로 보여 드릴게요.</li>';
+  }
 }
 function openChat() {
   const me = myEntry(); if (!me) return;
   chatId = me.placeId; chatLast = null;
   fillChatHead();
   $('cList').innerHTML = '<li class="py-10 text-center text-[14px] text-mute">불러오는 중…</li>';
-  $('chatBg').hidden = false; document.body.style.overflow = 'hidden';
+  layer('chatBg', true);
   pollChat(true);
   clearInterval(chatTimer);
   chatTimer = setInterval(() => { if (document.visibilityState === 'visible') { pollChat(false); fillChatHead(); } }, 3500);
-  setTimeout(() => $('chatInput').focus(), 50);
+  $(desk ? 'chatInput' : 'chatClose').focus();
 }
 function closeChat() {
   clearInterval(chatTimer); chatTimer = null; chatId = null;
-  $('chatBg').hidden = true;
-  if ($('sheetBg').hidden) document.body.style.overflow = '';
+  layer('chatBg', false);
   render(); refresh();
 }
 $('chatClose').addEventListener('click', closeChat);
 $('chatBg').addEventListener('click', e => { if (e.target === $('chatBg')) closeChat(); });
 $('chatForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const text = $('chatInput').value.trim(); if (!text || !chatId) return;
-  $('chatInput').value = '';
+  const text = $('chatInput').value.trim(); if (!text || !chatId || saying) return;
+  saying = true; $('chatInput').value = '';
   try { renderChat(await chatApi({ action: 'say', placeId: chatId, text })); $('cList').scrollTop = $('cList').scrollHeight; }
-  catch (err) { $('chatInput').value = text; toast(err.message); }
+  catch (err) { $('chatInput').value ||= text; toast(err.message); }
+  finally { saying = false; }
 });
 $('cList').addEventListener('click', async e => {
   const b = e.target.closest('[data-unsay]'); if (!b) return;
@@ -725,11 +778,11 @@ function win(it, big) {
     const d = Math.random() * Math.PI * 2, r = 130 + Math.random() * 260;
     return `<i style="background:${big && i % 3 ? GOLD : CONFETTI[i % CONFETTI.length]};--x:${(Math.cos(d) * r).toFixed()}px;--y:${(Math.sin(d) * r - 80).toFixed()}px;--r:${(Math.random() * 900 - 450).toFixed()}deg;animation-delay:${big ? (i % 3) * 380 : 0}ms"></i>`;
   }).join('');
-  $('winBg').hidden = false; document.body.style.overflow = 'hidden'; $('winGo').focus({ preventScroll: true });
+  layer('winBg', true); $('winGo').focus({ preventScroll: true });
 }
 function closeWin() {
   if ($('winBg').hidden) return;
-  $('winBg').hidden = true; $('winBits').innerHTML = ''; document.body.style.overflow = ''; moveGold(); $('spinBtn').focus({ preventScroll: true });
+  layer('winBg', false); $('winBits').innerHTML = ''; moveGold(); $('spinBtn').focus({ preventScroll: true });
 }
 $('winGo').addEventListener('click', () => { const id = winId; closeWin(); openSheet(id); });
 $('winAgain').addEventListener('click', closeWin);

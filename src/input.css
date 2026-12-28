@@ -11,7 +11,7 @@
   --color-brand-soft: #e8f3ff;
   --color-ink: #191f28;
   --color-sub: #4e5968;
-  --color-mute: #8b95a1;
+  --color-mute: #66707d;
   --color-canvas: #f2f4f6;
   --color-line: #e5e8eb;
 }
@@ -26,7 +26,7 @@
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-canvas font-sans text-ink antialiased; letter-spacing: -0.01em; overflow-x: clip; word-break: keep-all; overflow-wrap: anywhere; }
   p, h1, h2 { text-wrap: pretty; }
-  button, a, input, select { -webkit-tap-highlight-color: transparent; }
+  button, a, input, select { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
   [hidden] { display: none !important; }
   input[type="search"]::-webkit-search-cancel-button { display: none; }
@@ -45,13 +45,16 @@
   .times button:disabled { @apply cursor-default opacity-35; }
   .times button[aria-pressed="true"] { @apply bg-brand font-bold text-white; }
 
-  #sJoin.leave { @apply bg-canvas text-sub hover:bg-line; }
+  #sJoin.leave { @apply bg-canvas! text-sub! hover:bg-line!; }
+  .sending :is(#sJoin, #nameOk, #sRevForm button, [data-act="leave"]) { @apply cursor-progress opacity-50; }
 
-  .tab { @apply flex flex-1 cursor-pointer flex-col items-center gap-0.5 pt-2 pb-1 text-[11px] font-semibold text-[#b0b8c1] transition; }
+  .tab { @apply flex flex-1 cursor-pointer flex-col items-center gap-0.5 pt-2 pb-1 text-[11px] font-semibold text-mute transition; }
   .tab svg { @apply size-6; }
   .tab[aria-selected="true"] { @apply text-ink; }
 
   .toast { @apply pointer-events-none fixed bottom-40 left-1/2 z-[60] w-max max-w-[calc(100%-40px)] -translate-x-1/2 translate-y-3 rounded-2xl bg-ink/90 px-4 py-3 text-sm font-medium text-white opacity-0 shadow-xl backdrop-blur transition duration-200; }
+  .toast.act { @apply pointer-events-auto flex items-center gap-3 py-1.5 pr-2; }
+  .toast button { @apply h-11 cursor-pointer rounded-xl px-3 font-bold text-[#8cc0ff]; }
   .toast.show { @apply translate-y-0 opacity-100; }
 
   /* 밥상 장면: 캐릭터가 상 뒤에 둘러앉음 */

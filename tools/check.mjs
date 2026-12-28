@@ -116,6 +116,38 @@ await step('처음부터 서버에 못 닿으면 미리보기로 넘어가지 �
 await step('취소하면 자리가 빔', async () => {
   await a.click('#mybar [data-act=leave]'); await a.waitForSelector('#mybar', { state: 'hidden' });
 });
+await step('뒤로 가기는 앱을 나가지 않고 맨 위 창부터 하나씩 닫음. X로 닫아도 기록이 남지 않음', async () => {
+  const p = await visit('/?room=test-check'); const url = p.url(), hidden = s => p.waitForSelector(s, { state: 'hidden' });
+  await p.click('#list [data-open="p01"]'); await p.click('#sJoin'); await seen(p, '#nameBg');
+  await p.evaluate(() => history.back()); await hidden('#nameBg'); assert.ok(await p.locator('#sheetBg').isVisible());
+  await p.waitForFunction(() => history.state?.layer); await p.evaluate(() => history.back()); await hidden('#sheetBg'); assert.equal(p.url(), url);
+  await p.click('#list [data-open="p01"]'); await p.waitForFunction(() => history.state?.layer);
+  assert.ok(await p.evaluate(() => document.querySelector('nav').inert)); // 뒤 화면은 못 누름
+  await p.click('#sheetClose'); await p.waitForFunction(() => !history.state?.layer); assert.equal(await p.evaluate(() => document.querySelector('nav').inert), false);
+  await p.click('#list [data-open="p02"]'); await p.waitForFunction(() => history.state?.layer); await p.reload(); await p.waitForSelector('#list [data-open]');
+  await p.waitForFunction(() => !history.state?.layer); await p.context().close();
+});
+await step('두 번 눌러도 한 번만 보내고, 취소와 한줄평 삭제는 되돌릴 수 있음', async () => {
+  const p = await visit('/?room=test-check', { name: '두번누른김밥' }); let posts = 0;
+  await p.route('**/api/board', async r => { if (r.request().postDataJSON()?.action === 'join') { posts++; await new Promise(f => setTimeout(f, 300)); } await r.continue(); });
+  await p.click('#list [data-open="p01"]'); await p.evaluate(() => { document.querySelector('#sJoin').click(); document.querySelector('#sJoin').click(); });
+  await seen(p, '#doneBg'); assert.equal(posts, 1); await p.click('#doneClose');
+  await p.click('#mybar [data-act=leave]'); await p.waitForSelector('#mybar', { state: 'hidden' });
+  await p.click('#toast button'); await seen(p, '#mybar'); await p.click('#mybar [data-act=leave]'); await p.waitForSelector('#mybar', { state: 'hidden' });
+  await p.click('#list [data-open="p03"]'); await p.click('#sRevToggle'); await p.fill('#sRevMenu', '시험 메뉴'); await p.fill('#sRevPrice', '9000'); await p.click('[data-taste=ok]'); await p.click('#sRevForm [type=submit]');
+  await p.waitForSelector('#sRevList >> text=시험 메뉴'); await p.click('#sRevToggle'); await p.click('#sRevDelete'); await p.waitForSelector('#sRevList >> text=시험 메뉴', { state: 'detached' });
+  await p.click('#toast button'); await p.waitForSelector('#sRevList >> text=시험 메뉴'); assert.match(await p.textContent('#sRevToggle'), /고치기/);
+  await p.click('#sheetClose'); await p.click('#cheap'); // 1만원 이내: 가격을 아는 가게가 맨 앞, 모르는 가게도 남음
+  assert.equal(await p.locator('#list [data-open]').first().getAttribute('data-open'), 'p03'); assert.ok(await p.locator('#list [data-open]').count() > 1); await seen(p, '#cheapNote');
+  await p.context().close();
+});
+await step('보내다 끊기면 우리말로 알리고, 쓰던 채팅은 그대로 둠', async () => {
+  const p = await visit('/?room=test-check', { name: '끊긴라멘' }); await join(p, 'p04'); await p.click('#doneBg [data-act=chat]');
+  await p.waitForSelector('#cList >> text=같이 가는 사람끼리만'); await p.fill('#chatInput', '쓰던 말');
+  await p.context().setOffline(true); await p.waitForTimeout(4000); assert.ok(await p.locator('#chatBg').isVisible());
+  await p.press('#chatInput', 'Enter'); await p.waitForFunction(() => /서버에 닿지 못했어요/.test(document.querySelector('#toast').textContent));
+  assert.equal(await p.inputValue('#chatInput'), '쓰던 말'); await p.context().close();
+});
 await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {
   for (const width of [320, 360, 430, 1280]) {
     const p = await visit('/', { name: '깜짝놀란오므라이스', width });
