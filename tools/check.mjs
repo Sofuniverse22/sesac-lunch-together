@@ -148,6 +148,16 @@ await step('보내다 끊기면 우리말로 알리고, 쓰던 채팅은 그대�
   await p.press('#chatInput', 'Enter'); await p.waitForFunction(() => /서버에 닿지 못했어요/.test(document.querySelector('#toast').textContent));
   assert.equal(await p.inputValue('#chatInput'), '쓰던 말'); await p.context().close();
 });
+await step('별을 누르면 즐겨찾기에 담기고, 모아 보기와 룰렛에 쓰이고, 새로고침해도 남음', async () => {
+  const p = await visit('/?room=test-check', { name: '별담은국밥' }); const ids = () => p.locator('#list [data-open]').evaluateAll(l => l.map(b => b.dataset.open).sort());
+  await p.click('#favChip'); await p.waitForSelector('#list >> text=아직 즐겨찾기한 가게가 없어요'); await p.click('[data-act=allplaces]');
+  await p.click('#list [data-fav="p02"]'); assert.equal(await p.locator('#sheetBg').isVisible(), false); // 별만 눌리고 상세는 안 열림
+  await p.click('#list [data-open="p08"]'); await p.click('#sFav [data-fav]'); await p.click('#sheetClose');
+  await p.reload(); await p.waitForSelector('#list [data-open]'); await p.click('#favChip'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  assert.equal(await p.locator('#wheel text').count(), 2);
+  await p.click('#list [data-fav="p02"]'); assert.deepEqual(await ids(), ['p08']); await p.click('#toast button'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  await p.context().close();
+});
 await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {
   for (const width of [320, 360, 430, 1280]) {
     const p = await visit('/', { name: '깜짝놀란오므라이스', width });

@@ -6,7 +6,7 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const room = (new URLSearchParams(location.search).get('room') || 'sesac-yangcheon').toLowerCase();
-const COLS = [['visit', '방문'], ['back', '다시 옴'], ['open', '가게 보기'], ['join', '참여'], ['match', '2명 이상'], ['say', '채팅'], ['review', '한줄평'], ['spin', '룰렛']];
+const COLS = [['visit', '방문'], ['back', '다시 옴'], ['open', '가게 보기'], ['join', '참여'], ['match', '2명 이상'], ['say', '채팅'], ['review', '한줄평'], ['spin', '룰렛'], ['fav', '즐겨찾기']];
 let key = ls.get('lt-stats-key', ''), days = 28, data = null, asked = 0;
 $('home').href = './?room=' + encodeURIComponent(room);
 
@@ -41,7 +41,7 @@ function draw() {
   $('funnel').innerHTML = [['visit', '방문'], ['open', '가게 보기'], ['join', '참여'], ['match', '2명 이상 모임']].map(([k, label]) =>
     `<li><div class="flex items-baseline justify-between text-[14px]"><span class="font-semibold">${label}</span><span class="tabular-nums"><b>${t[k]}</b>${k === 'visit' ? '' : ` <span class="text-sub">(${pct(t[k], t.visit)})</span>`}</span></div>
     <div class="mt-1.5 h-2.5 rounded-r-[4px] bg-canvas"><div class="h-full rounded-r-[4px] bg-brand" style="width:${t.visit ? t[k] / t.visit * 100 : 0}%"></div></div></li>`).join('');
-  $('others').innerHTML = [['back', '서로 다른 날 2일 이상 방문'], ['say', '채팅 보냄'], ['review', '한줄평 남김'], ['spin', '룰렛 돌림']].map(([k, label]) =>
+  $('others').innerHTML = [['back', '서로 다른 날 2일 이상 방문'], ['say', '채팅 보냄'], ['review', '한줄평 남김'], ['spin', '룰렛 돌림'], ['fav', '가게 즐겨찾기함']].map(([k, label]) =>
     `<div class="flex items-baseline justify-between py-2.5 text-[14px]"><dt>${label}</dt><dd class="tabular-nums"><b>${t[k]}</b> <span class="text-sub">(${pct(t[k], t.visit)})</span></dd></div>`).join('');
 
   const max = Math.max(1, ...rows.map(r => r.visit));

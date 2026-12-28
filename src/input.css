@@ -41,6 +41,10 @@
   #cats .chip { @apply inline-flex items-center gap-1.5; }
   .chip[aria-pressed="true"] { @apply bg-ink text-white; }
 
+  .fav { @apply grid size-11 flex-none cursor-pointer place-items-center rounded-full transition active:scale-90; }
+  .fav svg { fill: none; stroke: #8b95a1; }
+  .fav[aria-pressed="true"] svg { fill: #ffc21f; stroke: #e0a100; }
+
   .times button { @apply h-11 cursor-pointer rounded-xl bg-canvas text-[15px] font-medium text-sub transition active:scale-95; }
   .times button:disabled { @apply cursor-default opacity-35; }
   .times button[aria-pressed="true"] { @apply bg-brand font-bold text-white; }

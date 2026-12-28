@@ -47,7 +47,8 @@ const ls = {
 let token = ls.get('lt-token', '');
 if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
 const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
-const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+const favs = new Set(ls.get('lt-favs', [])); // 즐겨찾기한 가게 번호. 이 기기에만 저장하고 남에게 보이지 않음
 const savePrefs = () => ls.set('lt-prefs', prefs);
 if (!prefs.name) { prefs.name = randomName(); prefs.fresh = true; savePrefs(); } // fresh: 아직 닉네임을 본 적 없음. 처음 같이 갈 때 보여 줌
 
@@ -217,7 +218,7 @@ function leftText(t) {
 const goingTo = id => board.entries.filter(e => e.placeId === id);
 function filtered() {
   const q = query.trim().toLowerCase();
-  const list = places.filter(p => p.walk <= prefs.walk
+  const list = places.filter(p => (prefs.fav ? favs.has(p.id) : p.walk <= prefs.walk) // 즐겨찾기는 멀어도 모두 보여 줌
     && (prefs.cat === '전체' || p.cat === prefs.cat)
     && (!prefs.cheap || priceOf(p.id) == null || priceOf(p.id) <= VOUCHER)
     && (!q || p.name.toLowerCase().includes(q)));
@@ -232,6 +233,16 @@ function groups() {
   const g = new Map();
   for (const e of board.entries) { if (!placeById(e.placeId)) continue; (g.get(e.placeId) || g.set(e.placeId, []).get(e.placeId)).push(e); }
   return [...g.entries()].sort((a, b) => b[1].length - a[1].length || a[1][0].at - b[1][0].at);
+}
+const STAR = '<svg class="size-6" viewBox="0 0 24 24" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.4l2.7 5.4 6 .9-4.3 4.2 1 6L12 17.1 6.6 19.9l1-6L3.3 9.7l6-.9Z"/></svg>';
+const favBtn = (p, cls = '') => `<button type="button" data-fav="${esc(p.id)}" aria-pressed="${favs.has(p.id)}" aria-label="${esc(p.name)} 즐겨찾기" class="fav ${cls}">${STAR}</button>`;
+function toggleFav(id) {
+  const on = !favs.has(id), inSheet = !!document.activeElement?.closest?.('#sheet');
+  favs[on ? 'add' : 'delete'](id); ls.set('lt-favs', [...favs]);
+  if (on) track('fav');
+  render();
+  document.querySelector(`${inSheet ? '#sheet' : '#list'} [data-fav="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); // 다시 그려도 누르던 자리 유지
+  toast(on ? '즐겨찾기에 담았어요' : '즐겨찾기에서 뺐어요', on ? null : () => { if (!favs.has(id)) toggleFav(id); });
 }
 function priceTag(id) {
   const n = priceOf(id);
@@ -264,6 +275,7 @@ function render() {
   $('walkv').textContent = prefs.walk;
   $('walkChip').firstElementChild.textContent = `걸어서 ${prefs.walk}분`;
   $('cheap').setAttribute('aria-pressed', prefs.cheap);
+  $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = favs.size || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
 
   // 첫 화면 위쪽 밥상
   const gs = groups(), total = gs.reduce((a, g) => a + g[1].length, 0);
@@ -281,16 +293,16 @@ function render() {
     const goers = goingTo(p.id), n = goers.length, chosen = me && me.placeId === p.id, pt = priceTag(p.id);
     const stack = `<span class="flex shrink-0 -space-x-2.5">${goers.slice(0, 3).map(e => avatar(e.name, 'size-9')).join('')}</span>`;
     const right = chosen ? `<span class="flex shrink-0 flex-col items-end gap-1">${stack}<span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">내 선택</span></span>`
-      : n ? stack : chevron;
+      : n ? stack : '';
     const who = n ? `<span class="mt-1 block truncate text-[13px] font-semibold text-brand">${esc(goers[0].name)}${n > 1 ? ` 외 ${n - 1}명` : ''} 가요</span>` : '';
-    return `<li><button type="button" class="card flex w-full cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[#f9fafb] active:bg-canvas${chosen ? ' bg-brand-soft/50' : ''}" data-open="${esc(p.id)}">
+    return `<li class="flex items-center${chosen ? ' bg-brand-soft/50' : ''}"><button type="button" class="card flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3.5 pl-4 text-left transition hover:bg-[#f9fafb] active:bg-canvas" data-open="${esc(p.id)}">
       ${tile(p)}
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[16px] font-semibold">${esc(p.name)}</span>
         <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>${who}
       </span>${right}
-    </button></li>`;
-  }).join('') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
+    </button>${favBtn(p, 'mr-1.5')}</li>`;
+  }).join('') || (prefs.fav && !favs.size ? `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('상냥한')}</span><p class="mt-2 text-[16px] font-bold">아직 즐겨찾기한 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">가게 옆의 별을 누르면 여기에 모여요.</p><button type="button" data-act="allplaces" class="btn-soft mt-4 h-11 px-5 text-[15px]">전체 가게 보기</button></li>` : '') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
 
   $('tabCount').textContent = total || '';
   $('todaySub').textContent = total ? `${total}명이 ${gs.length}곳에 모이고 있어요.` : '같은 가게를 고른 동기끼리 한 상에 앉아요.';
@@ -354,6 +366,7 @@ function fillSheet(id) {
   const p = placeById(id); if (!p) return;
   const me = myEntry(), mine = me && me.placeId === id, ents = goingTo(id);
   $('sDish').innerHTML = dishOf(p);
+  $('sFav').innerHTML = favBtn(p, 'bg-canvas !size-9');
   $('sBadges').innerHTML = `<span>${esc(p.cat)}</span> ${dot} <span>도보 약 ${p.walk}분</span>${priceTag(id) ? ' ' + dot + ' ' + priceTag(id) : ''}`;
   $('sName').textContent = p.name;
   $('sAddr').innerHTML = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7.5 7.5 0 0 1 7.5 7.5c0 5.2-6.1 11.4-6.8 12.1a1 1 0 0 1-1.4 0C10.6 20.9 4.5 14.7 4.5 9.5A7.5 7.5 0 0 1 12 2Zm0 4.6a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z"/></svg>' + esc('서울 ' + p.addr);
@@ -459,11 +472,13 @@ document.addEventListener('click', e => {
   if (b.dataset.cat) { prefs.cat = b.dataset.cat; savePrefs(); renderCats(); render(); return; }
   if (b.dataset.time) { sheetTime = b.dataset.time; prefs.time = sheetTime; savePrefs(); fillSheet(openId); return; }
   const act = b.dataset.act;
+  if (b.dataset.fav) return toggleFav(b.dataset.fav);
+  if (act === 'allplaces') { prefs.fav = false; savePrefs(); render(); }
   if (act === 'leave') leaveToday();
   if (act === 'chat') { closeDone(); openChat(); }
   if (act === 'invite') invite();
   if (act === 'reload') loadPlaces().then(refresh).then(render);
-  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, cheap: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
+  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, cheap: false, fav: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
   if (act === 'say') { $('chatInput').value = b.textContent; $('chatForm').requestSubmit(); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
@@ -556,6 +571,7 @@ $('share').addEventListener('click', () => {
 $('q').addEventListener('input', e => { query = e.target.value; render(); });
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
 $('walk').addEventListener('input', e => { prefs.walk = +e.target.value; savePrefs(); render(); });
+$('favChip').addEventListener('click', () => { prefs.fav = !prefs.fav; $('walkChip').setAttribute('aria-expanded', false); savePrefs(); render(); });
 $('cheap').addEventListener('click', () => { prefs.cheap = !prefs.cheap; savePrefs(); render(); });
 $('walkChip').addEventListener('click', () => { const open = $('walkBox').hidden; $('walkBox').hidden = !open; $('walkChip').setAttribute('aria-expanded', open); });
 
