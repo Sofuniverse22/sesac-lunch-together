@@ -24,6 +24,7 @@ export default {
   scenes: [
     { name: '1-home', run: async page => { await tab(page, 'find'); } },
     { name: '2-detail', run: async page => { await page.click('#list [data-open="p01"]'); } },
+    { name: '9-solo', run: async page => { await page.click('#list [data-open="p02"]'); } },
     { name: '3-chat', run: async page => { await page.click('#mybar [data-act="chat"]'); await page.waitForTimeout(800); } },
     { name: '4-today', run: async page => { await tab(page, 'today'); } },
     { name: '5-spin', run: async page => { await tab(page, 'spin'); await page.waitForTimeout(500); } },

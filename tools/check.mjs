@@ -29,10 +29,21 @@ const seen = (p, sel) => p.locator(sel).waitFor({ state: 'visible', timeout: 500
 const join = async (p, id) => { await p.click(`#list [data-open="${id}"]`); await p.click('#sJoin'); };
 
 let a, b;
-await step('처음 온 사람은 닉네임 캐릭터를 먼저 봄, 공유 링크의 가게는 그다음 열림', async () => {
-  const p = await visit('/?place=p08');
-  await seen(p, '#nameChar svg'); await p.click('#nameOk');
-  assert.equal(await p.textContent('#sName'), '정칼국수'); await p.context().close();
+await step('처음 온 사람도 닉네임 없이 가게를 바로 보고, 아무도 안 가는 가게는 가게 정보가 먼저 나옴', async () => {
+  const p = await visit('/?place=p08'); await seen(p, '#sheetBg');
+  assert.equal(await p.locator('#nameBg').isVisible(), false); assert.equal(await p.textContent('#sName'), '정칼국수');
+  assert.match(await p.getAttribute('#sMap', 'href'), /^https:\/\/map\.naver\.com\//);
+  const y = async s => (await p.locator(s).boundingBox()).y; assert.ok(await y('#sInfo') < await y('#sCrew'));
+  assert.equal((await (await fetch(`${BASE}/api/board?room=sesac-yangcheon`)).json()).entries.length, 0); // 보기만 하면 남들에게 안 보임
+  await p.context().close();
+});
+await step('처음 같이 갈 때 닉네임을 정하고 바로 이어서 자리를 잡음. 닫으면 참여하지 않음', async () => {
+  const p = await visit('/?room=test-check'); await join(p, 'p01'); await seen(p, '#nameChar svg');
+  await p.click('#nameClose'); assert.equal(await p.locator('#mybar').isVisible(), false);
+  await p.click('#sJoin'); await p.fill('#nameInput', '처음온김밥'); await p.click('#nameOk'); await seen(p, '#doneBg');
+  await p.click('#doneClose'); await p.click('#mybar [data-open]');
+  const y = async s => (await p.locator(s).boundingBox()).y; assert.ok(await y('#sCrew') < await y('#sInfo'));
+  await p.click('#sheetClose'); await p.click('#mybar [data-act=leave]'); await p.context().close();
 });
 await step('첫 사람이 자리를 잡으면 축하 화면이 뜸', async () => {
   a = await visit('/', { name: '상냥한치즈김밥' });
