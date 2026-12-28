@@ -1,6 +1,6 @@
 {
-  "name": "같이 점심",
-  "short_name": "같이 점심",
+  "name": "오늘 점심",
+  "short_name": "오늘 점심",
   "description": "동기들과 오늘 점심 가게 고르기",
   "start_url": "/",
   "display": "standalone",

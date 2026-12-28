@@ -49,8 +49,7 @@ if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.rando
 const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
 const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
 const savePrefs = () => ls.set('lt-prefs', prefs);
-let firstVisit = false;
-if (!prefs.name) { prefs.name = randomName(); firstVisit = true; savePrefs(); }
+if (!prefs.name) { prefs.name = randomName(); prefs.fresh = true; savePrefs(); } // fresh: 아직 닉네임을 본 적 없음. 처음 같이 갈 때 보여 줌
 
 let places = [];
 let board = { entries: [], prices: {}, reviews: {}, chat: {}, naver: {}, date: '' };
@@ -223,8 +222,8 @@ function render() {
 
   // 첫 화면 위쪽 밥상
   const gs = groups(), total = gs.reduce((a, g) => a + g[1].length, 0);
-  $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '첫 자리를 비워 뒀어요. 가게를 골라 앉아 보세요';
-  $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '상냥한' }], { empty: 2 });
+  $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '혼자든 같이든, 걸어갈 수 있는 가게를 골라 보세요';
+  $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '배고픈' }], { dishes: places.slice(0, 3) });
 
   const list = filtered();
   $('count').textContent = places.length ? `${list.length}곳` : '';
@@ -312,15 +311,15 @@ function fillSheet(id) {
   $('sName').textContent = p.name;
   $('sAddr').innerHTML = '<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7.5 7.5 0 0 1 7.5 7.5c0 5.2-6.1 11.4-6.8 12.1a1 1 0 0 1-1.4 0C10.6 20.9 4.5 14.7 4.5 9.5A7.5 7.5 0 0 1 12 2Zm0 4.6a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z"/></svg>' + esc('서울 ' + p.addr);
   $('sScene').innerHTML = ents.length ? tableScene(ents, { place: p, empty: mine ? 0 : 1, cls: 'rounded-2xl' }) : tableScene([], { place: p, empty: 3, cls: 'rounded-2xl' });
-  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[14px] font-medium ${e.mine ? 'bg-brand-soft text-brand' : 'bg-canvas text-sub'}">${avatar(e.name, 'size-7')}${esc(e.name)}${e.time ? ` <span class="text-mute">${esc(e.time)}</span>` : ''}</span>`).join('') : '<p class="text-[14px] text-mute">아직 빈자리뿐이에요. 첫 번째로 앉아 보세요.</p>';
-  $('sChat').hidden = !mine;
+  $('sPeople').innerHTML = ents.length ? ents.map(e => `<span class="inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[14px] font-medium ${e.mine ? 'bg-brand-soft text-brand' : 'bg-canvas text-sub'}">${avatar(e.name, 'size-7')}${esc(e.name)}${e.time ? ` <span class="text-mute">${esc(e.time)}</span>` : ''}</span>`).join('') : '<p class="text-[14px] text-mute">아직 아무도 없어요.</p>';
+  $('sChat').hidden = !mine; $('sSolo').hidden = !!mine;
   if (mine) { $('sChat').textContent = `모임 채팅방 열기${board.chat?.[id] ? ` · ${board.chat[id]}` : ''}`; $('sChat').classList.toggle('newdot', chatNew()); }
   $('sTimes').innerHTML = TIMES.map(t => `<button type="button" data-time="${t}" aria-pressed="${t === sheetTime}"${isPast(t) && t !== sheetTime ? ' disabled' : ''}>${t}</button>`).join('');
   const join = $('sJoin');
   join.classList.toggle('leave', !!(mine && me.time === sheetTime));
-  join.textContent = mine ? (me.time === sheetTime ? '여기 가는 중 · 취소하기' : `${sheetTime} 출발로 바꾸기`) : (me ? '이 가게로 바꾸기' : '여기로 갈래요');
+  join.textContent = mine ? (me.time === sheetTime ? '여기 가는 중 · 취소하기' : `${sheetTime} 출발로 바꾸기`) : (me ? '이 가게로 바꾸기' : '같이 갈래요');
   join.dataset.mode = mine && me.time === sheetTime ? 'leave' : 'join';
-  $('sNaver').href = naverUrl(p);
+  $('sNaver').href = $('sMap').href = naverUrl(p);
   const nv = board.naver?.[id];
   $('sQuery').textContent = nv ? `가게 페이지로 바로 열어요 · ${nv.by}님이 연결` : `"${searchName(p)}" 검색`;
   $('sLinkToggle').textContent = nv ? '다른 가게 페이지로 바꾸기' : '정확한 가게 페이지 연결하기';
@@ -361,6 +360,7 @@ function openRevForm(open) {
 function openSheet(id) {
   openId = id; lastFocus = document.activeElement; track('open');
   const me = myEntry(); sheetTime = me && me.placeId === id && me.time ? me.time : isPast(prefs.time) ? TIMES.find(t => !isPast(t)) : prefs.time;
+  $('sCrew').classList.toggle('-order-1', goingTo(id).length > 0); // 가는 사람이 있으면 사람 먼저, 없으면 가게 정보 먼저. 보는 도중에는 안 바꿈
   revAll = false; $('sRevForm').hidden = true; $('sLinkInput').value = ''; $('sLinkForm').hidden = true;
   fillSheet(id);
   $('sheetBg').hidden = false; document.body.style.overflow = 'hidden';
@@ -371,18 +371,18 @@ function closeSheet() {
   lastFocus?.focus?.();
 }
 
-let waitingPlace = null; // 공유 링크로 처음 온 사람: 닉네임을 본 다음 그 가게를 엶
-/* 닉네임: 처음엔 랜덤으로 정하고, 언제든 바꿀 수 있음 */
+let afterName = null; // 닉네임을 정한 다음 이어서 할 일 (처음 "같이 갈래요"를 누른 사람)
+/* 닉네임: 처음엔 랜덤으로 정하고, 언제든 바꿀 수 있음. 식당만 보는 사람에게는 묻지 않음 */
 const showNameChar = () => { const v = $('nameInput').value.trim(); $('nameChar').innerHTML = v ? Lunch.full(v, 'pop') : Lunch.mascot('배고픈', 'pop'); $('nameChar').style.background = v ? Lunch.bg(v) : '#5aa5ff'; };
 function openName(suggest, welcome = false) {
   $('nameInput').value = suggest || prefs.name; $('nameBg').hidden = false;
   $('nTitle').textContent = welcome ? '반가워요! 오늘부터 이 이름이에요' : '닉네임 바꾸기';
-  $('nSub').textContent = welcome ? '가게를 고르면 이 캐릭터로 동기들과 한 상에 앉아요. 마음에 들 때까지 다시 뽑아 보세요.' : '이름대로 캐릭터가 바뀌어요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.';
-  $('nameOk').textContent = welcome ? '이대로 시작하기' : '이 닉네임으로 할게요';
+  $('nSub').textContent = welcome ? '동기들에게 이 캐릭터로 보여요. 마음에 들 때까지 다시 뽑아 보세요.' : '이름대로 캐릭터가 바뀌어요. 같은 날 같은 닉네임은 한 명만 쓸 수 있어요.';
+  $('nameOk').textContent = welcome ? '이 이름으로 같이 가기' : '이 닉네임으로 할게요';
   showNameChar();
   if (welcome) $('nameOk').focus(); else { $('nameInput').focus(); $('nameInput').select(); }
 }
-const closeName = () => { $('nameBg').hidden = true; if (waitingPlace) { const id = waitingPlace; waitingPlace = null; openSheet(id); } };
+const closeName = () => { $('nameBg').hidden = true; afterName = null; };
 $('reroll').addEventListener('click', () => { $('nameInput').value = randomName($('nameInput').value); showNameChar(); });
 $('nameInput').addEventListener('input', showNameChar);
 $('nameClose').addEventListener('click', closeName);
@@ -391,15 +391,17 @@ $('nameForm').addEventListener('submit', async e => {
   e.preventDefault();
   const v = $('nameInput').value.replace(/[<>]/g, '').trim().slice(0, 12);
   if (!v) { $('nameInput').focus(); return; }
-  const was = myEntry();
-  if (v === prefs.name && (!was || was.name === v)) { closeName(); return; }
+  const was = myEntry(), next = afterName;
+  if (prefs.fresh) { delete prefs.fresh; savePrefs(); }
+  if (v === prefs.name && (!was || was.name === v)) { closeName(); next?.(); return; }
   const old = prefs.name;
   prefs.name = v; savePrefs();
   if (was) {
     const ok = await send({ action: 'join', name: v, placeId: was.placeId, time: was.time });
     if (!ok) { prefs.name = old; savePrefs(); render(); return; } // 같은 닉네임이 있으면 그대로 둠
   }
-  closeName(); toast(`이제 ${v}님이에요`); render();
+  closeName(); render();
+  if (next) next(); else toast(`이제 ${v}님이에요`);
 });
 
 /* 클릭 */
@@ -420,13 +422,15 @@ document.addEventListener('click', e => {
 $('sheetClose').addEventListener('click', closeSheet);
 $('sheetBg').addEventListener('click', e => { if (e.target === $('sheetBg')) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('winBg').hidden) closeWin(); else if (!$('chatBg').hidden) closeChat(); else if (!$('doneBg').hidden) closeDone(); else if (!$('campusBg').hidden) closeCampus(); else if (!$('nameBg').hidden) closeName(); else if (!$('sheetBg').hidden) closeSheet(); } });
-$('sJoin').addEventListener('click', async () => {
-  const p = placeById(openId);
+$('sJoin').addEventListener('click', joinHere);
+async function joinHere() {
+  const p = placeById(openId); if (!p) return;
   if ($('sJoin').dataset.mode === 'leave') { if (await send({ action: 'leave' }, '오늘 선택을 취소했어요')) closeSheet(); return; }
+  if (prefs.fresh && !myEntry()) { openName(prefs.name, true); afterName = joinHere; return; }
   const before = myEntry(), moved = before?.placeId !== p.id; // 시간만 바꾸면 짧게 알리고, 새로 앉으면 축하 화면
   if (await send({ action: 'join', name: before?.name || prefs.name, placeId: openId, time: sheetTime }, moved ? '' : `${sheetTime} 출발로 바꿨어요`)) { closeSheet(); if (moved) openDone(); }
   else if (dupName) openName(randomName(prefs.name));
-});
+}
 /* 자리 잡은 뒤: 한 상에 앉은 모습과 단톡방 알리기 */
 const CONFETTI = ['#3182f6', '#ffc21f', '#ff7a59', '#4cba6a', '#8b6cf0', '#ff8fa8'];
 function openDone() {
@@ -447,7 +451,7 @@ async function invite() {
   const me = myEntry(), p = me && placeById(me.placeId); if (!p) return;
   const url = `${location.origin}${location.pathname}?${room === CAMPUS.room ? '' : `room=${encodeURIComponent(room)}&`}place=${encodeURIComponent(p.id)}`;
   const n = goingTo(p.id).length, text = `오늘 점심 같이 가요!\n${p.name} · ${me.time} 출발 · 지금 ${n}명`;
-  if (navigator.share) { try { await navigator.share({ title: '같이 점심', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: '오늘 점심', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('초대 문구를 복사했어요. 단톡방에 붙여 넣으세요'); }
   catch { toast('복사가 막혔어요. 위쪽 링크 버튼을 써 주세요'); }
 }
@@ -747,7 +751,7 @@ async function start() {
   // 공유 링크(?place=가게)로 오면 그 가게를 바로 엶
   const linked = new URLSearchParams(location.search).get('place');
   const target = linked && placeById(linked) ? linked : null;
-  if (firstVisit) { waitingPlace = target; openName(prefs.name, true); } else if (target) openSheet(target);
+  if (target) openSheet(target);
   setInterval(() => { if (document.visibilityState === 'visible' && mode === 'server') refresh(); }, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode === 'server') refresh(); });
 }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "교육 동기들이 오늘 점심 가게를 고르고 같이 갈 사람을 모으는 웹앱",
+  "description": "근처 점심 가게를 찾고, 원하면 같이 갈 동기를 모으는 웹앱",
   "scripts": {
     "dev": "node dev-server.js",
     "build:css": "tailwindcss -i ./src/input.css -o ./style.css --minify",
