@@ -1,7 +1,7 @@
 // GET  /api/board?room=sesac3          오늘의 점심 모임 현황
 // POST /api/board  {room, action, ...}  join | leave | review | unreview | price | naver
 //                                       chat | say | unsay  (모임 채팅: 같은 가게에 가는 사람만)
-//                                       track  (이용 기록: 방문, 가게 보기, 룰렛)
+//                                       track  (이용 기록: 방문, 가게 보기, 룰렛, 즐겨찾기)
 import { hgetall, hset, hdel, hlen, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
 import { record } from '../lib/stats.js';
@@ -12,7 +12,7 @@ const NINETY_DAYS = 60 * 60 * 24 * 90;
 const ONE_YEAR = 60 * 60 * 24 * 365;
 const REVIEW_MAX_PER_PLACE = 30;
 const CHAT_MAX = 200; // 모임 하나에 하루 최대 메시지 수
-const TRACKABLE = new Set(['visit', 'open', 'spin']); // 화면에서 보내는 이용 기록. 나머지는 서버가 직접 남김
+const TRACKABLE = new Set(['visit', 'open', 'spin', 'fav']); // 화면에서 보내는 이용 기록. 나머지는 서버가 직접 남김
 const TASTES = new Set(['good', 'ok', 'meh']);
 const NAVER_KEY = 'lunch:naver'; // 가게별 네이버 플레이스 번호 (방과 상관없이 공유)
 
