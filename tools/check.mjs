@@ -137,8 +137,6 @@ await step('두 번 눌러도 한 번만 보내고, 취소와 한줄평 삭제�
   await p.click('#list [data-open="p03"]'); await p.click('#sRevToggle'); await p.fill('#sRevMenu', '시험 메뉴'); await p.fill('#sRevPrice', '9000'); await p.click('[data-taste=ok]'); await p.click('#sRevForm [type=submit]');
   await p.waitForSelector('#sRevList >> text=시험 메뉴'); await p.click('#sRevToggle'); await p.click('#sRevDelete'); await p.waitForSelector('#sRevList >> text=시험 메뉴', { state: 'detached' });
   await p.click('#toast button'); await p.waitForSelector('#sRevList >> text=시험 메뉴'); assert.match(await p.textContent('#sRevToggle'), /고치기/);
-  await p.click('#sheetClose'); await p.click('#cheap'); // 1만원 이내: 가격을 아는 가게가 맨 앞, 모르는 가게도 남음
-  assert.equal(await p.locator('#list [data-open]').first().getAttribute('data-open'), 'p03'); assert.ok(await p.locator('#list [data-open]').count() > 1); await seen(p, '#cheapNote');
   await p.context().close();
 });
 await step('보내다 끊기면 우리말로 알리고, 쓰던 채팅은 그대로 둠', async () => {

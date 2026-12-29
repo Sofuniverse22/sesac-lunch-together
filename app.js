@@ -47,7 +47,7 @@ const ls = {
 let token = ls.get('lt-token', '');
 if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
 const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
-const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
 const favs = new Set(ls.get('lt-favs', [])); // 즐겨찾기한 가게 번호. 이 기기에만 저장하고 남에게 보이지 않음
 const savePrefs = () => ls.set('lt-prefs', prefs);
 if (!prefs.name) { prefs.name = randomName(); prefs.fresh = true; savePrefs(); } // fresh: 아직 닉네임을 본 적 없음. 처음 같이 갈 때 보여 줌
@@ -220,13 +220,11 @@ function filtered() {
   const q = query.trim().toLowerCase();
   const list = places.filter(p => (prefs.fav ? favs.has(p.id) : p.walk <= prefs.walk) // 즐겨찾기는 멀어도 모두 보여 줌
     && (prefs.cat === '전체' || p.cat === prefs.cat)
-    && (!prefs.cheap || priceOf(p.id) == null || priceOf(p.id) <= VOUCHER)
     && (!q || p.name.toLowerCase().includes(q)));
   const hot = id => goingTo(id).length;
   if (prefs.sort === 'hot') list.sort((a, b) => hot(b.id) - hot(a.id) || a.walk - b.walk);
   else if (prefs.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   else list.sort((a, b) => a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
-  if (prefs.cheap) list.sort((a, b) => (priceOf(a.id) == null) - (priceOf(b.id) == null)); // 가격이 확인된 가게 먼저
   return list;
 }
 function groups() {
@@ -274,7 +272,6 @@ function render() {
   $('date').textContent = board.date ? new Date(board.date + 'T00:00:00Z').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }) : '';
   $('walkv').textContent = prefs.walk;
   $('walkChip').firstElementChild.textContent = `걸어서 ${prefs.walk}분`;
-  $('cheap').setAttribute('aria-pressed', prefs.cheap);
   $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = favs.size || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
 
   // 첫 화면 위쪽 밥상
@@ -282,9 +279,7 @@ function render() {
   $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '혼자든 같이든, 걸어갈 수 있는 가게를 골라 보세요';
   $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '배고픈' }], { dishes: places.slice(0, 3) });
 
-  const list = filtered(), known = list.filter(p => priceOf(p.id) != null).length;
-  $('cheapNote').hidden = !prefs.cheap || !list.length || known === list.length;
-  $('cheapNote').textContent = known ? `1만원 이내로 확인된 ${known}곳을 먼저 보여 드려요. 나머지는 아직 가격을 몰라요.` : '아직 가격을 아는 가게가 없어요. 드신 메뉴의 가격을 한줄평에 남기면 여기서 걸러져요.';
+  const list = filtered();
   $('count').textContent = places.length ? `${list.length}곳` : '';
   $('list').innerHTML = !places.length ? (placesFail
     ? '<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">가게 목록을 못 불러왔어요</p><p class="mt-1 text-[14px] text-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p><button type="button" data-act="reload" class="btn-soft mt-4 h-11 px-5 text-[15px]">다시 불러오기</button></li>'
@@ -478,7 +473,7 @@ document.addEventListener('click', e => {
   if (act === 'chat') { closeDone(); openChat(); }
   if (act === 'invite') invite();
   if (act === 'reload') loadPlaces().then(refresh).then(render);
-  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, cheap: false, fav: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
+  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, fav: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
   if (act === 'say') { $('chatInput').value = b.textContent; $('chatForm').requestSubmit(); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
@@ -572,7 +567,6 @@ $('q').addEventListener('input', e => { query = e.target.value; render(); });
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
 $('walk').addEventListener('input', e => { prefs.walk = +e.target.value; savePrefs(); render(); });
 $('favChip').addEventListener('click', () => { prefs.fav = !prefs.fav; $('walkChip').setAttribute('aria-expanded', false); savePrefs(); render(); });
-$('cheap').addEventListener('click', () => { prefs.cheap = !prefs.cheap; savePrefs(); render(); });
 $('walkChip').addEventListener('click', () => { const open = $('walkBox').hidden; $('walkBox').hidden = !open; $('walkChip').setAttribute('aria-expanded', open); });
 
 /* 모임 채팅 */
