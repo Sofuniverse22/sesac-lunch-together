@@ -14,7 +14,7 @@ const tab = (page, name) => page.click(`[role="tab"][data-tab="${name}"]`);
 
 export default {
   clock: '12:05',
-  storage: { 'lt-token': ME, 'lt-prefs': { name: '상냥한치즈김밥', time: '12:30', walk: 10, cat: '전체', cheap: false, sort: 'near', tab: 'find' } },
+  storage: { 'lt-token': ME, 'lt-prefs': { name: '상냥한치즈김밥', time: '12:30', walk: 10, cat: '전체', sort: 'near', tab: 'find' } },
   async seed(api) {
     for (const p of people) await api('/api/board', { room: ROOM, action: 'join', ...p });
     await api('/api/board', { room: ROOM, token: people[0].token, action: 'say', placeId: 'p01', text: '12시 반에 1층 로비에서 만나요' });

@@ -1,16 +1,20 @@
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS = ['전체','한식','중식','일식','양식','분식·간편','버거·샐러드'];
+const CATS = ['전체','한식','중식','일식','양식','아시안','분식·간편','버거·샐러드'];
 // 캠퍼스 설정: 새 캠퍼스는 여기에 한 줄 추가하고 가게 목록 파일을 만들면 돼요.
 const CAMPUSES = [
   { id: 'yangcheon', name: '양천캠퍼스', area: '양천구청', places: 'places.json', voucher: 10000, room: 'sesac-yangcheon', ready: true },
 ];
 const CAMPUS = CAMPUSES.find(c => c.ready) || CAMPUSES[0];
 const VOUCHER = CAMPUS.voucher;
+const WALK_MAX = 10;  // 걸어서 최대 몇 분까지 고를 수 있는지. index.html의 #walk max와 같아야 함
+const NEW_DAYS = 14; // 새 가게(places.json의 added)에 NEW를 붙이고 새 소식을 보여 주는 기간
+const NEWS = { id: '2026-12-29', more: '별을 누르면 즐겨찾기에 담기고, 한줄평에 사진도 올릴 수 있어요.' }; // 새 소식을 낼 때 id(날짜)와 글을 바꿈
+const LIST_STEP = 40; // 가게 목록은 이만큼씩 나눠서 보여 줌
 // 그림은 characters.js. 가게 그림은 상호로 알 수 있을 때만 places.json의 art로 정하고, 아니면 종류별 기본 그림을 써요.
 const Lunch = globalThis.Lunch;
-const CAT_ART = { '한식': '밥', '중식': '짜장면', '일식': '우동', '양식': '파스타', '분식·간편': '치즈김밥', '버거·샐러드': '햄버거' };
+const CAT_ART = { '한식': '밥', '중식': '짜장면', '일식': '우동', '양식': '파스타', '아시안': '쌀국수', '분식·간편': '치즈김밥', '버거·샐러드': '햄버거' };
 const dishOf = p => Lunch.dish(p.art || CAT_ART[p.cat]);
 const tile = (p, cls = 'size-12 rounded-2xl p-1.5') => `<span class="grid ${cls} shrink-0 place-items-center bg-canvas" aria-hidden="true">${dishOf(p)}</span>`;
 function avatar(name, cls = 'size-8') {
@@ -45,9 +49,10 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 let token = ls.get('lt-token', '');
-if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
+if (!token) { ls.set('lt-news', NEWS.id); token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); } // 처음 온 사람에게는 새 소식을 보여 주지 않음
 const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
-const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', cheap: false, fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+prefs.walk = Math.min(prefs.walk, WALK_MAX); // 예전에 더 멀리 골라 둔 기기도 지금 범위에 맞춤
 const favs = new Set(ls.get('lt-favs', [])); // 즐겨찾기한 가게 번호. 이 기기에만 저장하고 남에게 보이지 않음
 const savePrefs = () => ls.set('lt-prefs', prefs);
 if (!prefs.name) { prefs.name = randomName(); prefs.fresh = true; savePrefs(); } // fresh: 아직 닉네임을 본 적 없음. 처음 같이 갈 때 보여 줌
@@ -56,6 +61,7 @@ let places = [];
 let board = { entries: [], prices: {}, reviews: {}, chat: {}, naver: {}, date: '' };
 let mode = 'server'; // server | preview
 let query = '';
+let onlyNew = false; // 새 가게만 보기. 새로고침하면 풀림
 let dupName = false;
 let serverOk = false; // 서버가 한 번이라도 답하면 미리보기로 넘어가지 않음
 
@@ -135,7 +141,7 @@ function toast(t, undo) { // undo를 주면 "되돌리기" 버튼이 6초 동안
 }
 
 /* 아래에서 올라오는 창들. 열려 있으면 뒤 화면은 못 누르게 하고, 휴대폰 뒤로 가기는 앱을 나가는 대신 맨 위 창을 닫음 */
-const LAYERS = { winBg: () => closeWin(), nameBg: () => closeName(), chatBg: () => closeChat(), doneBg: () => closeDone(), campusBg: () => closeCampus(), sheetBg: () => closeSheet() }; // 위에 있는 창부터
+const LAYERS = { photoBg: () => closePhoto(), winBg: () => closeWin(), nameBg: () => closeName(), chatBg: () => closeChat(), doneBg: () => closeDone(), campusBg: () => closeCampus(), sheetBg: () => closeSheet() }; // 위에 있는 창부터
 const topLayer = () => Object.keys(LAYERS).find(id => !$(id).hidden);
 function closeTop() { const id = topLayer(); if (id) LAYERS[id](); return !!id; }
 function layer(id, open) {
@@ -216,18 +222,26 @@ function leftText(t) {
   return m > 90 ? '' : m > 0 ? `${m}분 뒤 출발` : m > -10 ? '지금 출발할 시간' : '출발했어요';
 }
 const goingTo = id => board.entries.filter(e => e.placeId === id);
+const isRecent = date => !!date && Date.parse(todayKST()) - Date.parse(date) < NEW_DAYS * 86400000;
+const newPlaces = () => places.filter(p => isRecent(p.added));
+const newTag = p => isRecent(p.added) ? '<span class="newtag">NEW</span>' : '';
 function filtered() {
   const q = query.trim().toLowerCase();
-  const list = places.filter(p => (prefs.fav ? favs.has(p.id) : p.walk <= prefs.walk) // 즐겨찾기는 멀어도 모두 보여 줌
+  const list = places.filter(p => (prefs.fav ? favs.has(p.id) : q || p.walk <= prefs.walk) // 즐겨찾기와 이름 검색은 고른 거리와 상관없이 모두 보여 줌
+    && (!onlyNew || isRecent(p.added))
     && (prefs.cat === '전체' || p.cat === prefs.cat)
-    && (!prefs.cheap || priceOf(p.id) == null || priceOf(p.id) <= VOUCHER)
     && (!q || p.name.toLowerCase().includes(q)));
   const hot = id => goingTo(id).length;
   if (prefs.sort === 'hot') list.sort((a, b) => hot(b.id) - hot(a.id) || a.walk - b.walk);
   else if (prefs.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   else list.sort((a, b) => a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
-  if (prefs.cheap) list.sort((a, b) => (priceOf(a.id) == null) - (priceOf(b.id) == null)); // 가격이 확인된 가게 먼저
   return list;
+}
+// 조건이 바뀌면 목록을 처음 길이로 되돌림
+let listMax = LIST_STEP, listSig = '';
+function resetListOnChange() {
+  const sig = [query, prefs.cat, prefs.walk, prefs.fav, onlyNew, prefs.sort].join('|');
+  if (sig !== listSig) { listSig = sig; listMax = LIST_STEP; }
 }
 function groups() {
   const g = new Map();
@@ -274,22 +288,24 @@ function render() {
   $('date').textContent = board.date ? new Date(board.date + 'T00:00:00Z').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }) : '';
   $('walkv').textContent = prefs.walk;
   $('walkChip').firstElementChild.textContent = `걸어서 ${prefs.walk}분`;
-  $('cheap').setAttribute('aria-pressed', prefs.cheap);
-  $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = favs.size || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
+  $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = places.filter(p => favs.has(p.id)).length || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
+  const fresh = newPlaces().length;
+  $('newChip').hidden = !fresh; $('newChip').setAttribute('aria-pressed', onlyNew); $('newCount').textContent = fresh || '';
+  $('news').hidden = !fresh || !isRecent(NEWS.id) || ls.get('lt-news', '') === NEWS.id;
+  $('newsTitle').textContent = `새 가게 ${fresh}곳이 들어왔어요`; $('newsMore').textContent = NEWS.more;
 
   // 첫 화면 위쪽 밥상
   const gs = groups(), total = gs.reduce((a, g) => a + g[1].length, 0);
   $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '혼자든 같이든, 걸어갈 수 있는 가게를 골라 보세요';
   $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '배고픈' }], { dishes: places.slice(0, 3) });
 
-  const list = filtered(), known = list.filter(p => priceOf(p.id) != null).length;
-  $('cheapNote').hidden = !prefs.cheap || !list.length || known === list.length;
-  $('cheapNote').textContent = known ? `1만원 이내로 확인된 ${known}곳을 먼저 보여 드려요. 나머지는 아직 가격을 몰라요.` : '아직 가격을 아는 가게가 없어요. 드신 메뉴의 가격을 한줄평에 남기면 여기서 걸러져요.';
+  resetListOnChange();
+  const list = filtered();
   $('count').textContent = places.length ? `${list.length}곳` : '';
   $('list').innerHTML = !places.length ? (placesFail
     ? '<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">가게 목록을 못 불러왔어요</p><p class="mt-1 text-[14px] text-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p><button type="button" data-act="reload" class="btn-soft mt-4 h-11 px-5 text-[15px]">다시 불러오기</button></li>'
     : '<li class="flex items-center gap-3.5 px-4 py-3.5"><span class="skel size-12 rounded-2xl"></span><span class="flex-1"><span class="skel block h-4 w-2/5 rounded-md"></span><span class="skel mt-2 block h-3 w-1/4 rounded-md"></span></span></li>'.repeat(5))
-  : list.map(p => {
+  : list.slice(0, listMax).map(p => {
     const goers = goingTo(p.id), n = goers.length, chosen = me && me.placeId === p.id, pt = priceTag(p.id);
     const stack = `<span class="flex shrink-0 -space-x-2.5">${goers.slice(0, 3).map(e => avatar(e.name, 'size-9')).join('')}</span>`;
     const right = chosen ? `<span class="flex shrink-0 flex-col items-end gap-1">${stack}<span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">내 선택</span></span>`
@@ -298,11 +314,14 @@ function render() {
     return `<li class="flex items-center${chosen ? ' bg-brand-soft/50' : ''}"><button type="button" class="card flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3.5 pl-4 text-left transition hover:bg-[#f9fafb] active:bg-canvas" data-open="${esc(p.id)}">
       ${tile(p)}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[16px] font-semibold">${esc(p.name)}</span>
+        <span class="flex items-center gap-1.5"><span class="truncate text-[16px] font-semibold">${esc(p.name)}</span>${newTag(p)}</span>
         <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>${who}
       </span>${right}
     </button>${favBtn(p, 'mr-1.5')}</li>`;
-  }).join('') || (prefs.fav && !favs.size ? `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('상냥한')}</span><p class="mt-2 text-[16px] font-bold">아직 즐겨찾기한 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">가게 옆의 별을 누르면 여기에 모여요.</p><button type="button" data-act="allplaces" class="btn-soft mt-4 h-11 px-5 text-[15px]">전체 가게 보기</button></li>` : '') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
+  }).join('') || (prefs.fav && !places.some(p => favs.has(p.id)) ? `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('상냥한')}</span><p class="mt-2 text-[16px] font-bold">아직 즐겨찾기한 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">가게 옆의 별을 누르면 여기에 모여요.</p><button type="button" data-act="allplaces" class="btn-soft mt-4 h-11 px-5 text-[15px]">전체 가게 보기</button></li>` : '') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
+
+  $('listMore').hidden = list.length <= listMax;
+  $('listMore').textContent = `가게 ${Math.min(LIST_STEP, list.length - listMax)}곳 더 보기`;
 
   $('tabCount').textContent = total || '';
   $('todaySub').textContent = total ? `${total}명이 ${gs.length}곳에 모이고 있어요.` : '같은 가게를 고른 동기끼리 한 상에 앉아요.';
@@ -402,17 +421,47 @@ function fillReviews(id) {
       <div class="flex items-center gap-2">${avatar(r.name, 'size-7')}<span class="text-[14px] font-semibold">${esc(r.name)}${me ? ' <span class="text-brand">(나)</span>' : ''}</span><span class="ml-auto text-xs text-mute">${ago(r.at)}</span></div>
       <p class="mt-2 text-[15px]"><span aria-hidden="true">${t[0]}</span> <span class="font-semibold">${esc(r.menu)}</span>${price} <span class="text-[13px] text-sub">· ${t[1]}</span></p>
       ${r.text ? `<p class="mt-1 text-[14px] leading-relaxed text-sub">${esc(r.text)}</p>` : ''}
+      ${r.photo ? `<button type="button" data-photo="${esc(r.photo)}" data-alt="${esc(`${r.name}님이 올린 ${r.menu} 사진`)}" aria-label="${esc(`${r.name}님이 올린 ${r.menu} 사진 크게 보기`)}" class="mt-2.5 block size-28 cursor-pointer overflow-hidden rounded-xl bg-line transition active:scale-95"><img src="${photoUrl(r.photo)}" alt="" loading="lazy" class="size-full object-cover"></button>` : ''}
     </li>`;
   }).join('');
   $('sRevMore').hidden = list.length <= 3;
   $('sRevMore').textContent = revAll ? '접기' : `한줄평 ${list.length - 3}개 더 보기`;
 }
+const photoUrl = id => `/api/photo?id=${encodeURIComponent(id)}`;
+/* 한줄평 사진: undefined면 전에 올린 것 그대로, ''면 뺌, 글자가 있으면 새 사진(base64 JPEG) */
+let revPhoto, photoJob = 0;
+function showRevPhoto(src) {
+  $('sRevPhotoBox').hidden = !src; $('sRevPhotoPick').hidden = !!src; $('sRevPhotoHint').hidden = !src;
+  if (src) $('sRevPhotoImg').src = src; else $('sRevPhotoImg').removeAttribute('src');
+}
+// 긴 쪽 960px JPEG로 줄임. 다시 그리면서 촬영 위치 같은 사진 정보도 사라짐
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    for (const [side, quality] of [[960, .75], [960, .6], [800, .5], [640, .5]]) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const b64 = c.toDataURL('image/jpeg', quality).split(',')[1];
+      if (b64.length <= 170000) return b64; // lib/photo.js의 한도와 같음
+    }
+    throw new Error('too big');
+  } finally { URL.revokeObjectURL(url); }
+}
+let photoFrom = null;
+function openPhoto(btn) {
+  photoFrom = btn.dataset.photo; $('photoImg').src = photoUrl(photoFrom); $('photoImg').alt = btn.dataset.alt;
+  layer('photoBg', true); $('photoClose').focus();
+}
+function closePhoto() { layer('photoBg', false); $('photoImg').removeAttribute('src'); $('sRevList').querySelector(`[data-photo="${CSS.escape(photoFrom || '')}"]`)?.focus(); }
 function setTaste(t) { revTaste = t; $('sRevTaste').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.taste === t))); }
 function openRevForm(open) {
   const f = $('sRevForm'); f.hidden = !open;
   if (open) {
     const mine = myReviewOf(openId);
     $('sRevMenu').value = mine?.menu || ''; $('sRevPrice').value = mine?.price || ''; $('sRevText').value = mine?.text || '';
+    revPhoto = undefined; photoJob++; $('sRevPhotoRow').hidden = mode !== 'server'; showRevPhoto(mine?.photo ? photoUrl(mine.photo) : '');
     setTaste(mine?.taste || ''); $('sRevDelete').hidden = !mine;
     $('sRevToggle').textContent = '닫기'; $('sRevMenu').focus();
   } else fillReviews(openId);
@@ -473,12 +522,12 @@ document.addEventListener('click', e => {
   if (b.dataset.time) { sheetTime = b.dataset.time; prefs.time = sheetTime; savePrefs(); fillSheet(openId); return; }
   const act = b.dataset.act;
   if (b.dataset.fav) return toggleFav(b.dataset.fav);
-  if (act === 'allplaces') { prefs.fav = false; savePrefs(); render(); }
+  if (act === 'allplaces') { prefs.fav = false; onlyNew = false; savePrefs(); render(); }
   if (act === 'leave') leaveToday();
   if (act === 'chat') { closeDone(); openChat(); }
   if (act === 'invite') invite();
   if (act === 'reload') loadPlaces().then(refresh).then(render);
-  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, cheap: false, fav: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
+  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: WALK_MAX, fav: false }); query = ''; onlyNew = false; $('q').value = ''; $('walk').value = WALK_MAX; savePrefs(); renderCats(); render(); }
   if (act === 'say') { $('chatInput').value = b.textContent; $('chatForm').requestSubmit(); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
@@ -543,13 +592,26 @@ $('sRevMore').addEventListener('click', () => { revAll = !revAll; fillReviews(op
 $('sRevTaste').addEventListener('click', e => { const b = e.target.closest('[data-taste]'); if (b) setTaste(b.dataset.taste); });
 $('sRevForm').addEventListener('submit', e => {
   e.preventDefault();
+  if ($('sRevPhotoPick').classList.contains('busy')) { toast('사진을 줄이고 있어요. 잠시 뒤 저장해 주세요'); return; }
   const menu = $('sRevMenu').value.trim(), text = $('sRevText').value.trim(), pv = $('sRevPrice').value;
   const price = pv === '' ? null : Number(pv);
   if (!menu) { toast('먹은 메뉴를 적어 주세요'); $('sRevMenu').focus(); return; }
   if (!revTaste) { toast('맛이 어땠는지 골라 주세요'); return; }
   if (price != null && !(price >= 1000 && price <= 100000)) { toast('가격은 1,000원에서 100,000원 사이로 적어 주세요'); return; }
-  saveReview(openId, { menu, price, taste: revTaste, text, name: prefs.name }, '한줄평을 남겼어요');
+  saveReview(openId, { menu, price, taste: revTaste, text, name: prefs.name, ...(revPhoto !== undefined && { photo: revPhoto }) }, '한줄평을 남겼어요');
 });
+$('sRevPhoto').addEventListener('change', async e => {
+  const file = e.target.files[0], job = ++photoJob, pick = $('sRevPhotoPick'); e.target.value = '';
+  if (!file) return;
+  pick.classList.add('busy');
+  try { const b64 = await shrinkPhoto(file); if (job !== photoJob) return; revPhoto = b64; showRevPhoto(`data:image/jpeg;base64,${b64}`); $('sRevPhotoRemove').focus(); }
+  catch { if (job === photoJob) toast('이 사진은 열 수 없어요. 다른 사진으로 해 주세요'); }
+  finally { pick.classList.remove('busy'); }
+});
+$('sRevPhotoRemove').addEventListener('click', () => { revPhoto = ''; photoJob++; showRevPhoto(''); $('sRevPhoto').focus(); });
+$('sRevList').addEventListener('click', e => { const b = e.target.closest('[data-photo]'); if (b) openPhoto(b); });
+$('photoClose').addEventListener('click', closePhoto);
+$('photoBg').addEventListener('click', e => { if (e.target === $('photoBg')) closePhoto(); });
 async function saveReview(id, r, okText) {
   if (!await send({ action: 'review', placeId: id, ...r }, okText)) return;
   const mineNow = reviewsOf(id).filter(x => x.name === r.name && x.menu === r.menu).sort((a, b) => b.at - a.at)[0];
@@ -558,7 +620,10 @@ async function saveReview(id, r, okText) {
 }
 $('sRevDelete').addEventListener('click', async () => {
   const id = openId, was = myReviewOf(id);
-  const undo = was && (() => saveReview(id, { menu: was.menu, price: was.price, taste: was.taste, text: was.text, name: was.name }, '한줄평을 되살렸어요'));
+  // 되돌릴 때 다시 올릴 수 있게 지우기 전에 사진을 받아 둠
+  const photo = was?.photo && await fetch(photoUrl(was.photo)).then(r => r.ok ? r.blob() : null)
+    .then(b => b && new Promise(f => { const fr = new FileReader(); fr.onload = () => f(fr.result.split(',')[1]); fr.readAsDataURL(b); })).catch(() => null);
+  const undo = was && (() => saveReview(id, { ...(photo && { photo }), menu: was.menu, price: was.price, taste: was.taste, text: was.text, name: was.name }, '한줄평을 되살렸어요'));
   if (!await send({ action: 'unreview', placeId: id }, '한줄평을 지웠어요', undo)) return;
   delete myReviews[id]; ls.set('lt-my-reviews', myReviews);
   if (openId === id) openRevForm(false);
@@ -571,8 +636,18 @@ $('share').addEventListener('click', () => {
 $('q').addEventListener('input', e => { query = e.target.value; render(); });
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
 $('walk').addEventListener('input', e => { prefs.walk = +e.target.value; savePrefs(); render(); });
-$('favChip').addEventListener('click', () => { prefs.fav = !prefs.fav; $('walkChip').setAttribute('aria-expanded', false); savePrefs(); render(); });
-$('cheap').addEventListener('click', () => { prefs.cheap = !prefs.cheap; savePrefs(); render(); });
+$('listMore').addEventListener('click', () => {
+  const from = listMax; listMax += LIST_STEP; render();
+  $('list').children[from]?.querySelector('[data-open]')?.focus({ preventScroll: true }); // 새로 나온 첫 가게로 이어짐
+});
+const closeNews = () => { ls.set('lt-news', NEWS.id); render(); };
+$('newsClose').addEventListener('click', closeNews);
+$('newsGo').addEventListener('click', () => {
+  Object.assign(prefs, { cat: '전체', walk: WALK_MAX, fav: false }); query = ''; $('q').value = ''; $('walk').value = WALK_MAX; onlyNew = true;
+  savePrefs(); renderCats(); closeNews(); $('newChip').scrollIntoView({ block: 'center' }); $('newChip').focus({ preventScroll: true });
+});
+$('newChip').addEventListener('click', () => { onlyNew = !onlyNew; if (onlyNew) prefs.fav = false; savePrefs(); render(); });
+$('favChip').addEventListener('click', () => { prefs.fav = !prefs.fav; if (prefs.fav) onlyNew = false; $('walkChip').setAttribute('aria-expanded', false); savePrefs(); render(); });
 $('walkChip').addEventListener('click', () => { const open = $('walkBox').hidden; $('walkBox').hidden = !open; $('walkChip').setAttribute('aria-expanded', open); });
 
 /* 모임 채팅 */

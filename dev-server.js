@@ -5,9 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import board from './api/board.js';
 import stats from './api/stats.js';
+import photo from './api/photo.js';
 
 const ROOT = process.cwd();
-const API = { '/api/board': board, '/api/stats': stats };
+const API = { '/api/board': board, '/api/stats': stats, '/api/photo': photo };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 
 http.createServer(async (req, res) => {

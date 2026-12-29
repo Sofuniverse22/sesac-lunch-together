@@ -2,7 +2,10 @@
 // 메모리 저장으로만 돌아서 운영 기록은 건드리지 않아요.
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+
+const PLACES = JSON.parse(readFileSync(new URL('../places.json', import.meta.url)));
 
 const PORT = 3457, BASE = `http://localhost:${PORT}`;
 const env = { ...process.env, PORT: String(PORT) };
@@ -102,7 +105,7 @@ await step('움직임을 켠 기기에서 꾹 눌렀다 놓으면 바늘이 가�
 });
 await step('조건에 맞는 가게가 없으면 조건을 풀 수 있음', async () => {
   await a.click('[role=tab][data-tab=find]'); await a.fill('#q', '없는가게'); await a.click('[data-act=reset]');
-  assert.equal(await a.locator('#list [data-open]').count(), 38);
+  assert.equal(await a.textContent('#count'), `${PLACES.length}곳`);
 });
 await step('연결이 끊기면 알려 주고, 이어지면 사라짐', async () => {
   const wake = () => a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -137,8 +140,6 @@ await step('두 번 눌러도 한 번만 보내고, 취소와 한줄평 삭제�
   await p.click('#list [data-open="p03"]'); await p.click('#sRevToggle'); await p.fill('#sRevMenu', '시험 메뉴'); await p.fill('#sRevPrice', '9000'); await p.click('[data-taste=ok]'); await p.click('#sRevForm [type=submit]');
   await p.waitForSelector('#sRevList >> text=시험 메뉴'); await p.click('#sRevToggle'); await p.click('#sRevDelete'); await p.waitForSelector('#sRevList >> text=시험 메뉴', { state: 'detached' });
   await p.click('#toast button'); await p.waitForSelector('#sRevList >> text=시험 메뉴'); assert.match(await p.textContent('#sRevToggle'), /고치기/);
-  await p.click('#sheetClose'); await p.click('#cheap'); // 1만원 이내: 가격을 아는 가게가 맨 앞, 모르는 가게도 남음
-  assert.equal(await p.locator('#list [data-open]').first().getAttribute('data-open'), 'p03'); assert.ok(await p.locator('#list [data-open]').count() > 1); await seen(p, '#cheapNote');
   await p.context().close();
 });
 await step('보내다 끊기면 우리말로 알리고, 쓰던 채팅은 그대로 둠', async () => {
@@ -152,10 +153,48 @@ await step('별을 누르면 즐겨찾기에 담기고, 모아 보기와 룰렛�
   const p = await visit('/?room=test-check', { name: '별담은국밥' }); const ids = () => p.locator('#list [data-open]').evaluateAll(l => l.map(b => b.dataset.open).sort());
   await p.click('#favChip'); await p.waitForSelector('#list >> text=아직 즐겨찾기한 가게가 없어요'); await p.click('[data-act=allplaces]');
   await p.click('#list [data-fav="p02"]'); assert.equal(await p.locator('#sheetBg').isVisible(), false); // 별만 눌리고 상세는 안 열림
-  await p.click('#list [data-open="p08"]'); await p.click('#sFav [data-fav]'); await p.click('#sheetClose');
-  await p.reload(); await p.waitForSelector('#list [data-open]'); await p.click('#favChip'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  await p.click('#list [data-open="p05"]'); await p.click('#sFav [data-fav]'); await p.click('#sheetClose');
+  await p.reload(); await p.waitForSelector('#list [data-open]'); await p.click('#favChip'); assert.deepEqual(await ids(), ['p02', 'p05']);
   assert.equal(await p.locator('#wheel text').count(), 2);
-  await p.click('#list [data-fav="p02"]'); assert.deepEqual(await ids(), ['p08']); await p.click('#toast button'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  await p.click('#list [data-fav="p02"]'); assert.deepEqual(await ids(), ['p05']); await p.click('#toast button'); assert.deepEqual(await ids(), ['p02', 'p05']);
+  await p.context().close();
+});
+await step('긴 목록은 40곳씩 보여 주고, 이름으로 찾으면 고른 거리보다 멀어도 나옴', async () => {
+  const p = await visit('/?room=test-check'); const shown = () => p.locator('#list [data-open]').count(), pho = PLACES.find(x => /247/.test(x.name));
+  assert.equal(await shown(), 40); await p.click('#listMore'); assert.ok(await shown() > 40);
+  await p.click('#cats button:has-text("아시안")'); assert.ok(await shown() <= 40); await p.click('#cats button:has-text("전체")'); assert.equal(await shown(), 40);
+  await p.click('#walkChip'); await p.fill('#walk', '2'); await p.fill('#q', '247'); await p.click(`#list [data-open="${pho.id}"]`); assert.equal(await p.textContent('#sName'), pho.name);
+  await p.context().close();
+});
+await step('새 가게에 NEW가 붙고, 새 소식은 전에 온 사람에게만 닫을 때까지 보임', async () => {
+  const fresh = PLACES.filter(x => x.added).length, p = await visit('/?room=test-check'); assert.equal(await p.locator('#news').isVisible(), false); // 처음 온 사람
+  const day = readFileSync(new URL('../app.js', import.meta.url), 'utf8').match(/NEWS = \{ id: '([\d-]+)'/)[1]; await p.clock.setFixedTime(new Date(`${day}T03:00:00Z`));
+  await p.evaluate(() => localStorage.removeItem('lt-news')); await p.reload(); await p.waitForSelector('#list [data-open]'); await seen(p, '#news');
+  await p.click('#newsGo'); assert.equal(await p.locator('#news').isVisible(), false); assert.equal(await p.textContent('#count'), `${fresh}곳`);
+  assert.equal(await p.locator('#list .newtag').count(), await p.locator('#list [data-open]').count());
+  await p.reload(); await p.waitForSelector('#list [data-open]'); assert.equal(await p.locator('#news').isVisible(), false); assert.equal(await p.textContent('#count'), `${PLACES.length}곳`);
+  await p.clock.setFixedTime(new Date(Date.parse(day) + 20 * 86400000)); await p.reload(); await p.waitForSelector('#list [data-open]'); // 기간이 지나면 사라짐
+  assert.equal(await p.locator('#newChip').isVisible(), false); assert.equal(await p.locator('#list .newtag').count(), 0); await p.context().close();
+});
+await step('한줄평에 사진을 올리고, 크게 보고, 고치고, 지울 수 있음. 현황에는 번호만 실림', async () => {
+  const p = await visit('/?room=test-check', { name: '사진찍은우동' }), feed = () => fetch(`${BASE}/api/board?room=test-check`).then(r => r.json()).then(d => (d.reviews.p06 || [])[0]);
+  const post = photo => fetch(`${BASE}/api/board`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: 'test-check', token: 'photo-check-token-0001', action: 'review', placeId: 'p09', menu: '시험', taste: 'ok', photo }) });
+  const big = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const g = c.getContext('2d'); for (let i = 0; i < 4000; i++) { g.fillStyle = `hsl(${i * 7 % 360} 70% 60%)`; g.fillRect(i * 61 % 2400, i * 97 % 1800, 90, 90); } return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await p.click('#list [data-open="p06"]'); await p.click('#sRevToggle'); await p.fill('#sRevMenu', '사진 메뉴'); await p.click('[data-taste=good]');
+  await p.setInputFiles('#sRevPhoto', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('사진 아님') }); await p.waitForSelector('#toast.show >> text=열 수 없어요');
+  await p.setInputFiles('#sRevPhoto', { name: 'a.png', mimeType: 'image/png', buffer: big }); await seen(p, '#sRevPhotoBox'); await p.click('#sRevForm [type=submit]');
+  await seen(p, '#sRevList [data-photo]'); const first = (await feed()).photo; assert.match(first, /^[a-f0-9-]{36}$/);
+  const img = await fetch(`${BASE}/api/photo?id=${first}`), bytes = Buffer.from(await img.arrayBuffer());
+  assert.equal(img.headers.get('content-type'), 'image/jpeg'); assert.ok(bytes.length < 130000); assert.ok(!bytes.includes('Exif'));
+  await p.click('#sRevList [data-photo]'); await seen(p, '#photoBg'); await p.waitForFunction(() => document.querySelector('#photoImg').naturalWidth === 960);
+  await p.goBack(); await p.waitForSelector('#photoBg', { state: 'hidden' }); assert.ok(await p.isVisible('#sheetBg')); // 뒤로 가기는 사진만 닫음
+  await p.click('#sRevToggle'); await p.fill('#sRevMenu', '고친 메뉴'); await p.click('#sRevForm [type=submit]'); await p.waitForSelector('#sRevList >> text=고친 메뉴'); assert.equal((await feed()).photo, first); // 글만 고치면 사진은 그대로
+  await p.click('#sRevToggle'); await p.click('#sRevDelete'); await p.waitForSelector('#sRevList [data-photo]', { state: 'detached' }); assert.equal((await fetch(`${BASE}/api/photo?id=${first}`)).status, 404); // 한줄평을 지우면 사진도 지워짐
+  await p.click('#toast button'); await seen(p, '#sRevList [data-photo]'); const back = (await feed()).photo; assert.equal((await fetch(`${BASE}/api/photo?id=${back}`)).status, 200);
+  await p.click('#sRevToggle'); await p.click('#sRevPhotoRemove'); await p.click('#sRevForm [type=submit]'); await p.waitForSelector('#sRevList [data-photo]', { state: 'detached' });
+  assert.equal((await feed()).photo, undefined); assert.equal((await fetch(`${BASE}/api/photo?id=${back}`)).status, 404);
+  const exif = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, 40]), Buffer.from('Exif\0\0'), Buffer.alloc(300)]).toString('base64');
+  for (const bad of [Buffer.from('<svg onload=alert(1)>'.repeat(20)).toString('base64'), exif, bytes.toString('base64').repeat(3), 5]) assert.equal((await post(bad)).status, 400);
   await p.context().close();
 });
 await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {

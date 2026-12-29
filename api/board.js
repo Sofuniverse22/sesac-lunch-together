@@ -2,8 +2,10 @@
 // POST /api/board  {room, action, ...}  join | leave | review | unreview | price | naver
 //                                       chat | say | unsay  (모임 채팅: 같은 가게에 가는 사람만)
 //                                       track  (이용 기록: 방문, 가게 보기, 룰렛, 즐겨찾기)
-import { hgetall, hset, hdel, hlen, storeKind } from '../lib/store.js';
+import { randomUUID } from 'node:crypto';
+import { hget, hgetall, hset, hdel, hlen, storeKind } from '../lib/store.js';
 import { PLACE_IDS } from '../lib/places.js';
+import { PHOTO_KEY, PHOTO_MAX, isPhoto } from '../lib/photo.js';
 import { record } from '../lib/stats.js';
 
 const ROOM_RE = /^[a-z0-9-]{3,24}$/;
@@ -49,7 +51,7 @@ async function readBoard(room, token = '') {
   for (const v of Object.values(rawReviews)) {
     try {
       const r = JSON.parse(v);
-      (reviews[r.placeId] ||= []).push({ name: r.name, menu: r.menu, price: r.price, taste: r.taste, text: r.text, at: r.at });
+      (reviews[r.placeId] ||= []).push({ name: r.name, menu: r.menu, price: r.price, taste: r.taste, text: r.text, at: r.at, ...(r.photo && { photo: r.photo }) }); // photo는 번호만. 사진은 /api/photo에서 받음
     } catch {}
   }
   for (const list of Object.values(reviews)) list.sort((a, b) => b.at - a.at);
@@ -71,6 +73,8 @@ async function readChat(room, placeId, token) {
   }).filter(Boolean).sort((a, b) => a.at - b.at);
   return { placeId, date, messages };
 }
+
+const photoOf = v => { try { return JSON.parse(v).photo || ''; } catch { return ''; } };
 
 async function readJson(req) {
   if (req.body && typeof req.body === 'object') return req.body;
@@ -144,18 +148,33 @@ export default async function handler(req, res) {
       if (!menu) return res.status(400).json({ error: '먹은 메뉴를 적어 주세요.' });
       if (!taste) return res.status(400).json({ error: '맛이 어땠는지 골라 주세요.' });
       if (hasPrice && !(price >= 1000 && price <= 100000)) return res.status(400).json({ error: '가격은 1,000원에서 100,000원 사이로 적어 주세요.' });
+      if (q.photo && !isPhoto(q.photo)) return res.status(400).json({ error: '이 사진은 올릴 수 없어요. 다른 사진으로 해 주세요.' });
       const rkey = `lunch:${room}:reviews`;
       const field = `${q.placeId}:${token}`;
       const all = await hgetall(rkey);
       const others = Object.entries(all).filter(([f]) => f.startsWith(q.placeId + ':') && f !== field)
         .map(([f, v]) => { try { return [f, JSON.parse(v).at]; } catch { return [f, 0]; } })
         .sort((a, b) => b[1] - a[1]);
-      for (const [f] of others.slice(REVIEW_MAX_PER_PLACE - 1)) await hdel(rkey, f); // 오래된 것부터 정리
-      await hset(rkey, field, JSON.stringify({ placeId: q.placeId, name: cleanName(q.name) || '익명', menu, price, taste, text, at: Date.now() }), ONE_YEAR);
+      // 사진: 새로 보내면 바꾸고, 빈 글자를 보내면 빼고, 아예 없으면 전에 올린 것을 그대로 둠
+      const oldPhoto = all[field] ? photoOf(all[field]) : '';
+      let photo = q.photo === undefined ? oldPhoto : '';
+      if (q.photo) {
+        if (!oldPhoto && (await hlen(PHOTO_KEY)) >= PHOTO_MAX) return res.status(429).json({ error: '사진 자리가 가득 찼어요. 사진을 빼고 저장해 주세요.' });
+        photo = randomUUID();
+        await hset(PHOTO_KEY, photo, q.photo, ONE_YEAR);
+      }
+      for (const [f] of others.slice(REVIEW_MAX_PER_PLACE - 1)) { // 오래된 것부터 정리
+        await hdel(rkey, f);
+        if (photoOf(all[f])) await hdel(PHOTO_KEY, photoOf(all[f]));
+      }
+      await hset(rkey, field, JSON.stringify({ placeId: q.placeId, name: cleanName(q.name) || '익명', menu, price, taste, text, at: Date.now(), ...(photo && { photo }) }), ONE_YEAR);
+      if (oldPhoto && oldPhoto !== photo) await hdel(PHOTO_KEY, oldPhoto);
       await count(['open', token], ['review', token]);
     } else if (q.action === 'unreview') {
       if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
-      await hdel(`lunch:${room}:reviews`, `${q.placeId}:${token}`);
+      const rkey = `lunch:${room}:reviews`, field = `${q.placeId}:${token}`, old = await hget(rkey, field);
+      await hdel(rkey, field);
+      if (old && photoOf(old)) await hdel(PHOTO_KEY, photoOf(old));
     } else if (q.action === 'price') {
       if (!PLACE_IDS.has(q.placeId)) return res.status(400).json({ error: '목록에 없는 가게예요.' });
       const price = Math.round(Number(q.price));

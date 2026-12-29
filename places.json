@@ -55,7 +55,7 @@
   "name": "기와옥순두부 양천구청점",
   "cat": "한식",
   "addr": "양천구 목동서로 375",
-  "walk": 5,
+  "walk": 4,
   "recentZp": true,
   "art": "순두부"
  },
@@ -64,7 +64,7 @@
   "name": "정칼국수",
   "cat": "한식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true,
   "art": "칼국수"
  },
@@ -73,7 +73,7 @@
   "name": "두성전주콩나물국밥 양천구청점",
   "cat": "한식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true,
   "art": "콩나물국밥"
  },
@@ -82,7 +82,7 @@
   "name": "이두부야 신정점",
   "cat": "한식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true,
   "art": "순두부"
  },
@@ -91,7 +91,7 @@
   "name": "신의주찹쌀순대",
   "cat": "한식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true,
   "art": "순대"
  },
@@ -100,7 +100,7 @@
   "name": "목우촌웰빙마을신정점",
   "cat": "한식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true
  },
  {
@@ -108,7 +108,7 @@
   "name": "포도당",
   "cat": "한식",
   "addr": "양천구 목동서로 285",
-  "walk": 8,
+  "walk": 10,
   "recentZp": false
  },
  {
@@ -116,7 +116,7 @@
   "name": "라밥 목동중앙점",
   "cat": "한식",
   "addr": "양천구 목동서로 285",
-  "walk": 8,
+  "walk": 10,
   "recentZp": true
  },
  {
@@ -124,18 +124,9 @@
   "name": "본도시락 오목교점",
   "cat": "한식",
   "addr": "양천구 목동서로 285",
-  "walk": 8,
+  "walk": 10,
   "recentZp": true,
   "art": "도시락"
- },
- {
-  "id": "p16",
-  "name": "본죽&비빔밥 목동8단지점",
-  "cat": "한식",
-  "addr": "양천구 목동서로 277",
-  "walk": 9,
-  "recentZp": true,
-  "art": "비빔밥"
  },
  {
   "id": "p17",
@@ -168,7 +159,7 @@
   "name": "동경규동 양천구청점",
   "cat": "일식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true,
   "art": "제육볶음"
  },
@@ -177,7 +168,7 @@
   "name": "백소정 양천구청점",
   "cat": "일식",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true
  },
  {
@@ -185,7 +176,7 @@
   "name": "긴자료코 목동점",
   "cat": "일식",
   "addr": "양천구 목동서로 295",
-  "walk": 7,
+  "walk": 9,
   "recentZp": true
  },
  {
@@ -194,7 +185,7 @@
   "cat": "양식",
   "addr": "양천구 목동서로 349",
   "walk": 1,
-  "recentZp": false
+  "recentZp": true
  },
  {
   "id": "p24",
@@ -203,15 +194,6 @@
   "addr": "양천구 목동서로 349",
   "walk": 1,
   "recentZp": true
- },
- {
-  "id": "p25",
-  "name": "서울파스타",
-  "cat": "양식",
-  "addr": "양천구 목동서로 264",
-  "walk": 11,
-  "recentZp": false,
-  "art": "파스타"
  },
  {
   "id": "p26",
@@ -227,7 +209,7 @@
   "name": "정직유부 양천구청점",
   "cat": "분식·간편",
   "addr": "양천구 목동서로 383",
-  "walk": 7,
+  "walk": 6,
   "recentZp": true,
   "art": "유부초밥"
  },
@@ -262,25 +244,7 @@
   "name": "대학로김가네(오목교역점)",
   "cat": "분식·간편",
   "addr": "양천구 목동서로 291",
-  "walk": 7,
-  "recentZp": true,
-  "art": "치즈김밥"
- },
- {
-  "id": "p32",
-  "name": "국수하우스",
-  "cat": "분식·간편",
-  "addr": "양천구 목동서로 277",
-  "walk": 9,
-  "recentZp": false,
-  "art": "잔치국수"
- },
- {
-  "id": "p33",
-  "name": "목동하이김밥",
-  "cat": "분식·간편",
-  "addr": "양천구 목동서로 260",
-  "walk": 12,
+  "walk": 10,
   "recentZp": true,
   "art": "치즈김밥"
  },
@@ -290,7 +254,7 @@
   "cat": "버거·샐러드",
   "addr": "양천구 목동서로 349",
   "walk": 1,
-  "recentZp": false,
+  "recentZp": true,
   "art": "샌드위치"
  },
  {
@@ -307,7 +271,7 @@
   "name": "맘스터치 양천구청점",
   "cat": "버거·샐러드",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true
  },
  {
@@ -315,7 +279,7 @@
   "name": "프랭크버거",
   "cat": "버거·샐러드",
   "addr": "양천구 목동서로 377",
-  "walk": 6,
+  "walk": 5,
   "recentZp": true
  },
  {
@@ -326,5 +290,571 @@
   "walk": 7,
   "recentZp": true,
   "art": "피자"
+ },
+ {
+  "id": "p39",
+  "name": "김가네(양천구청점)",
+  "cat": "분식·간편",
+  "addr": "양천구 목동동로 73",
+  "walk": 5,
+  "recentZp": true,
+  "art": "치즈김밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p40",
+  "name": "낙지와볼테기",
+  "cat": "한식",
+  "addr": "양천구 목동동로 73",
+  "walk": 5,
+  "recentZp": true,
+  "art": "생선",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p41",
+  "name": "만선해물보쌈칼국수 양천구청점",
+  "cat": "한식",
+  "addr": "양천구 목동동로 73",
+  "walk": 5,
+  "recentZp": true,
+  "art": "칼국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p42",
+  "name": "고칸 양천구청점",
+  "cat": "일식",
+  "addr": "양천구 목동동로 71",
+  "walk": 5,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p43",
+  "name": "돈까스브로스",
+  "cat": "일식",
+  "addr": "양천구 목동동로 65",
+  "walk": 6,
+  "recentZp": true,
+  "art": "돈까스",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p44",
+  "name": "육감만족양천구청점",
+  "cat": "한식",
+  "addr": "양천구 목동동로 65",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p45",
+  "name": "가원",
+  "cat": "중식",
+  "addr": "양천구 목동동로 63",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p46",
+  "name": "피자마루 목동1호점",
+  "cat": "버거·샐러드",
+  "addr": "양천구 목동동로 63",
+  "walk": 6,
+  "recentZp": true,
+  "art": "피자",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p47",
+  "name": "오다가다",
+  "cat": "분식·간편",
+  "addr": "양천구 목동동로 100",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p48",
+  "name": "다채샤브 신정점",
+  "cat": "한식",
+  "addr": "양천구 목동동로 55",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p49",
+  "name": "동지팥칼국수",
+  "cat": "한식",
+  "addr": "양천구 목동동로 55",
+  "walk": 6,
+  "recentZp": true,
+  "art": "칼국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p50",
+  "name": "마실",
+  "cat": "한식",
+  "addr": "양천구 목동동로 55",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p51",
+  "name": "본죽 양천구청점",
+  "cat": "한식",
+  "addr": "양천구 목동동로 55",
+  "walk": 6,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p52",
+  "name": "명랑핫도그신정점",
+  "cat": "분식·간편",
+  "addr": "양천구 목동동로 59",
+  "walk": 7,
+  "recentZp": true,
+  "art": "핫도그",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p53",
+  "name": "국수이야기",
+  "cat": "한식",
+  "addr": "양천구 중앙로32길 67",
+  "walk": 7,
+  "recentZp": true,
+  "art": "잔치국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p54",
+  "name": "반한김밥",
+  "cat": "분식·간편",
+  "addr": "양천구 중앙로32길 61",
+  "walk": 7,
+  "recentZp": true,
+  "art": "치즈김밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p55",
+  "name": "한맛",
+  "cat": "한식",
+  "addr": "양천구 신월로 390",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p56",
+  "name": "남원추어탕",
+  "cat": "한식",
+  "addr": "양천구 목동동로10길 17",
+  "walk": 8,
+  "recentZp": true,
+  "art": "국밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p57",
+  "name": "목동숯불닭갈비",
+  "cat": "한식",
+  "addr": "양천구 목동동로10길 21-1",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p58",
+  "name": "서호식당",
+  "cat": "한식",
+  "addr": "양천구 목동동로10길 12-10",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p59",
+  "name": "어다리횟집 목동점",
+  "cat": "일식",
+  "addr": "양천구 목동동로10길 12",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p60",
+  "name": "억조1978 목동본점",
+  "cat": "일식",
+  "addr": "양천구 목동동로10길 24",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p61",
+  "name": "조가네갈비집",
+  "cat": "한식",
+  "addr": "양천구 목동동로10길 24",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p62",
+  "name": "평미가",
+  "cat": "한식",
+  "addr": "양천구 목동동로10길 16",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p63",
+  "name": "경양129",
+  "cat": "양식",
+  "addr": "양천구 목동동로 53",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p64",
+  "name": "우쿠야",
+  "cat": "일식",
+  "addr": "양천구 목동동로 53",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p65",
+  "name": "육회바른연어 양천구청점",
+  "cat": "한식",
+  "addr": "양천구 목동동로 53",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p66",
+  "name": "퍼(Pho)247",
+  "cat": "아시안",
+  "addr": "양천구 목동동로 53",
+  "walk": 8,
+  "recentZp": true,
+  "art": "쌀국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p67",
+  "name": "피자스쿨 양천구청점",
+  "cat": "버거·샐러드",
+  "addr": "양천구 목동동로 53",
+  "walk": 8,
+  "recentZp": true,
+  "art": "피자",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p68",
+  "name": "고향 엄마손 생바지락 칼국수 서울목동점",
+  "cat": "한식",
+  "addr": "양천구 은행정로4길 25",
+  "walk": 8,
+  "recentZp": true,
+  "art": "칼국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p69",
+  "name": "돌스테이크",
+  "cat": "양식",
+  "addr": "양천구 은행정로4길 8",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p70",
+  "name": "시골집",
+  "cat": "한식",
+  "addr": "양천구 은행정로4길 25",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p71",
+  "name": "시우네2.5닭갈비",
+  "cat": "한식",
+  "addr": "양천구 은행정로4길 20",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p72",
+  "name": "알볼로애프앤씨 피자알볼로목동본점",
+  "cat": "버거·샐러드",
+  "addr": "양천구 은행정로4길 16",
+  "walk": 8,
+  "recentZp": true,
+  "art": "피자",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p73",
+  "name": "이린찌개",
+  "cat": "한식",
+  "addr": "양천구 은행정로4길 13",
+  "walk": 8,
+  "recentZp": true,
+  "art": "김치찌개",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p74",
+  "name": "더기네고깃집",
+  "cat": "한식",
+  "addr": "양천구 은행정로2길 9",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p75",
+  "name": "동해랑",
+  "cat": "일식",
+  "addr": "양천구 은행정로2길 5",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p76",
+  "name": "손가네 바지락칼국수",
+  "cat": "한식",
+  "addr": "양천구 은행정로2길 11",
+  "walk": 8,
+  "recentZp": true,
+  "art": "칼국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p77",
+  "name": "텃밭",
+  "cat": "한식",
+  "addr": "양천구 은행정로2길 3",
+  "walk": 8,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p78",
+  "name": "봄내농원",
+  "cat": "한식",
+  "addr": "양천구 신월로38길 5",
+  "walk": 9,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p79",
+  "name": "백락",
+  "cat": "중식",
+  "addr": "양천구 목동동로 50",
+  "walk": 9,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p80",
+  "name": "수미카츠맛집",
+  "cat": "일식",
+  "addr": "양천구 은행정로 8",
+  "walk": 9,
+  "recentZp": true,
+  "art": "돈까스",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p81",
+  "name": "니코리",
+  "cat": "한식",
+  "addr": "양천구 은행정로6길 22",
+  "walk": 9,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p82",
+  "name": "양천골 흑염소 요리전문점 신정점",
+  "cat": "한식",
+  "addr": "양천구 신월로 375",
+  "walk": 9,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p83",
+  "name": "다온맛있는촌국수",
+  "cat": "한식",
+  "addr": "양천구 은행정로 10",
+  "walk": 9,
+  "recentZp": true,
+  "art": "잔치국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p84",
+  "name": "본도시락 목동점",
+  "cat": "분식·간편",
+  "addr": "양천구 신월로 370",
+  "walk": 9,
+  "recentZp": true,
+  "art": "도시락",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p85",
+  "name": "명가칼국수",
+  "cat": "한식",
+  "addr": "양천구 은행정로 12",
+  "walk": 9,
+  "recentZp": true,
+  "art": "칼국수",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p86",
+  "name": "스시범",
+  "cat": "일식",
+  "addr": "양천구 은행정로 13",
+  "walk": 10,
+  "recentZp": true,
+  "art": "초밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p87",
+  "name": "진찬옥식",
+  "cat": "한식",
+  "addr": "양천구 은행정로 13",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p88",
+  "name": "이삭토스트 신정점",
+  "cat": "분식·간편",
+  "addr": "양천구 은행정로 15",
+  "walk": 10,
+  "recentZp": true,
+  "art": "토스트",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p89",
+  "name": "솔티샷(Salty shot)",
+  "cat": "아시안",
+  "addr": "양천구 은행정로 16",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p90",
+  "name": "뽀빠이우렁추어탕",
+  "cat": "한식",
+  "addr": "양천구 신월로 354",
+  "walk": 10,
+  "recentZp": true,
+  "art": "국밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p91",
+  "name": "황태보감",
+  "cat": "한식",
+  "addr": "양천구 신월로 354",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p92",
+  "name": "목동카츠",
+  "cat": "일식",
+  "addr": "양천구 목동로9길 4",
+  "walk": 10,
+  "recentZp": true,
+  "art": "돈까스",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p93",
+  "name": "바우네",
+  "cat": "한식",
+  "addr": "양천구 목동로9길 13",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p94",
+  "name": "베지잇 목동점",
+  "cat": "양식",
+  "addr": "양천구 목동로9길 12",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p95",
+  "name": "수복삼계탕 목동점",
+  "cat": "한식",
+  "addr": "양천구 목동로9길 2",
+  "walk": 10,
+  "recentZp": true,
+  "art": "국밥",
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p96",
+  "name": "썬라이즈",
+  "cat": "양식",
+  "addr": "양천구 목동로9길 6",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p97",
+  "name": "초림 양꼬치",
+  "cat": "중식",
+  "addr": "양천구 은행정로3길 1",
+  "walk": 10,
+  "recentZp": true,
+  "added": "2026-12-29"
+ },
+ {
+  "id": "p98",
+  "name": "토마토김밥",
+  "cat": "분식·간편",
+  "addr": "양천구 은행정로 19",
+  "walk": 10,
+  "recentZp": true,
+  "art": "치즈김밥",
+  "added": "2026-12-29"
  }
 ]
