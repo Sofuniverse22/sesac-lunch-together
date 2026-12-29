@@ -2,7 +2,10 @@
 // 메모리 저장으로만 돌아서 운영 기록은 건드리지 않아요.
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+
+const PLACES = JSON.parse(readFileSync(new URL('../places.json', import.meta.url)));
 
 const PORT = 3457, BASE = `http://localhost:${PORT}`;
 const env = { ...process.env, PORT: String(PORT) };
@@ -102,7 +105,7 @@ await step('움직임을 켠 기기에서 꾹 눌렀다 놓으면 바늘이 가�
 });
 await step('조건에 맞는 가게가 없으면 조건을 풀 수 있음', async () => {
   await a.click('[role=tab][data-tab=find]'); await a.fill('#q', '없는가게'); await a.click('[data-act=reset]');
-  assert.equal(await a.locator('#list [data-open]').count(), 38);
+  assert.equal(await a.textContent('#count'), `${PLACES.length}곳`);
 });
 await step('연결이 끊기면 알려 주고, 이어지면 사라짐', async () => {
   const wake = () => a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -150,10 +153,17 @@ await step('별을 누르면 즐겨찾기에 담기고, 모아 보기와 룰렛�
   const p = await visit('/?room=test-check', { name: '별담은국밥' }); const ids = () => p.locator('#list [data-open]').evaluateAll(l => l.map(b => b.dataset.open).sort());
   await p.click('#favChip'); await p.waitForSelector('#list >> text=아직 즐겨찾기한 가게가 없어요'); await p.click('[data-act=allplaces]');
   await p.click('#list [data-fav="p02"]'); assert.equal(await p.locator('#sheetBg').isVisible(), false); // 별만 눌리고 상세는 안 열림
-  await p.click('#list [data-open="p08"]'); await p.click('#sFav [data-fav]'); await p.click('#sheetClose');
-  await p.reload(); await p.waitForSelector('#list [data-open]'); await p.click('#favChip'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  await p.click('#list [data-open="p05"]'); await p.click('#sFav [data-fav]'); await p.click('#sheetClose');
+  await p.reload(); await p.waitForSelector('#list [data-open]'); await p.click('#favChip'); assert.deepEqual(await ids(), ['p02', 'p05']);
   assert.equal(await p.locator('#wheel text').count(), 2);
-  await p.click('#list [data-fav="p02"]'); assert.deepEqual(await ids(), ['p08']); await p.click('#toast button'); assert.deepEqual(await ids(), ['p02', 'p08']);
+  await p.click('#list [data-fav="p02"]'); assert.deepEqual(await ids(), ['p05']); await p.click('#toast button'); assert.deepEqual(await ids(), ['p02', 'p05']);
+  await p.context().close();
+});
+await step('긴 목록은 40곳씩 보여 주고, 이름으로 찾으면 고른 거리보다 멀어도 나옴', async () => {
+  const p = await visit('/?room=test-check'); const shown = () => p.locator('#list [data-open]').count(), pho = PLACES.find(x => /247/.test(x.name));
+  assert.equal(await shown(), 40); await p.click('#listMore'); assert.ok(await shown() > 40);
+  await p.click('#cats button:has-text("아시안")'); assert.ok(await shown() <= 40); await p.click('#cats button:has-text("전체")'); assert.equal(await shown(), 40);
+  await p.click('#walkChip'); await p.fill('#walk', '2'); await p.fill('#q', '247'); await p.click(`#list [data-open="${pho.id}"]`); assert.equal(await p.textContent('#sName'), pho.name);
   await p.context().close();
 });
 await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {

@@ -1,16 +1,18 @@
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS = ['전체','한식','중식','일식','양식','분식·간편','버거·샐러드'];
+const CATS = ['전체','한식','중식','일식','양식','아시안','분식·간편','버거·샐러드'];
 // 캠퍼스 설정: 새 캠퍼스는 여기에 한 줄 추가하고 가게 목록 파일을 만들면 돼요.
 const CAMPUSES = [
   { id: 'yangcheon', name: '양천캠퍼스', area: '양천구청', places: 'places.json', voucher: 10000, room: 'sesac-yangcheon', ready: true },
 ];
 const CAMPUS = CAMPUSES.find(c => c.ready) || CAMPUSES[0];
 const VOUCHER = CAMPUS.voucher;
+const WALK_MAX = 10;  // 걸어서 최대 몇 분까지 고를 수 있는지. index.html의 #walk max와 같아야 함
+const LIST_STEP = 40; // 가게 목록은 이만큼씩 나눠서 보여 줌
 // 그림은 characters.js. 가게 그림은 상호로 알 수 있을 때만 places.json의 art로 정하고, 아니면 종류별 기본 그림을 써요.
 const Lunch = globalThis.Lunch;
-const CAT_ART = { '한식': '밥', '중식': '짜장면', '일식': '우동', '양식': '파스타', '분식·간편': '치즈김밥', '버거·샐러드': '햄버거' };
+const CAT_ART = { '한식': '밥', '중식': '짜장면', '일식': '우동', '양식': '파스타', '아시안': '쌀국수', '분식·간편': '치즈김밥', '버거·샐러드': '햄버거' };
 const dishOf = p => Lunch.dish(p.art || CAT_ART[p.cat]);
 const tile = (p, cls = 'size-12 rounded-2xl p-1.5') => `<span class="grid ${cls} shrink-0 place-items-center bg-canvas" aria-hidden="true">${dishOf(p)}</span>`;
 function avatar(name, cls = 'size-8') {
@@ -48,6 +50,7 @@ let token = ls.get('lt-token', '');
 if (!token) { token = crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('lt-token', token); }
 const nostat = ls.get('lt-nostat', false) === true; // 통계 화면(stats.html)에서 이 기기를 측정에서 뺐는지
 const prefs = Object.assign({ name: '', time: '12:30', walk: 10, cat: '전체', fav: false, sort: 'near', tab: 'find' }, ls.get('lt-prefs', {}));
+prefs.walk = Math.min(prefs.walk, WALK_MAX); // 예전에 더 멀리 골라 둔 기기도 지금 범위에 맞춤
 const favs = new Set(ls.get('lt-favs', [])); // 즐겨찾기한 가게 번호. 이 기기에만 저장하고 남에게 보이지 않음
 const savePrefs = () => ls.set('lt-prefs', prefs);
 if (!prefs.name) { prefs.name = randomName(); prefs.fresh = true; savePrefs(); } // fresh: 아직 닉네임을 본 적 없음. 처음 같이 갈 때 보여 줌
@@ -218,7 +221,7 @@ function leftText(t) {
 const goingTo = id => board.entries.filter(e => e.placeId === id);
 function filtered() {
   const q = query.trim().toLowerCase();
-  const list = places.filter(p => (prefs.fav ? favs.has(p.id) : p.walk <= prefs.walk) // 즐겨찾기는 멀어도 모두 보여 줌
+  const list = places.filter(p => (prefs.fav ? favs.has(p.id) : q || p.walk <= prefs.walk) // 즐겨찾기와 이름 검색은 고른 거리와 상관없이 모두 보여 줌
     && (prefs.cat === '전체' || p.cat === prefs.cat)
     && (!q || p.name.toLowerCase().includes(q)));
   const hot = id => goingTo(id).length;
@@ -226,6 +229,12 @@ function filtered() {
   else if (prefs.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   else list.sort((a, b) => a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
   return list;
+}
+// 조건이 바뀌면 목록을 처음 길이로 되돌림
+let listMax = LIST_STEP, listSig = '';
+function resetListOnChange() {
+  const sig = [query, prefs.cat, prefs.walk, prefs.fav, prefs.sort].join('|');
+  if (sig !== listSig) { listSig = sig; listMax = LIST_STEP; }
 }
 function groups() {
   const g = new Map();
@@ -272,19 +281,20 @@ function render() {
   $('date').textContent = board.date ? new Date(board.date + 'T00:00:00Z').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' }) : '';
   $('walkv').textContent = prefs.walk;
   $('walkChip').firstElementChild.textContent = `걸어서 ${prefs.walk}분`;
-  $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = favs.size || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
+  $('favChip').setAttribute('aria-pressed', prefs.fav); $('favCount').textContent = places.filter(p => favs.has(p.id)).length || ''; $('walkChip').hidden = prefs.fav; if (prefs.fav) $('walkBox').hidden = true;
 
   // 첫 화면 위쪽 밥상
   const gs = groups(), total = gs.reduce((a, g) => a + g[1].length, 0);
   $('heroSub').textContent = !ready ? '오늘 모임을 불러오고 있어요' : total ? `지금 ${total}명이 ${gs.length}곳에 모이고 있어요` : '혼자든 같이든, 걸어갈 수 있는 가게를 골라 보세요';
   $('heroScene').innerHTML = total ? tableScene(gs.flatMap(g => g[1]), { dishes: gs.map(g => placeById(g[0])) }) : tableScene([{ mascot: '배고픈' }], { dishes: places.slice(0, 3) });
 
+  resetListOnChange();
   const list = filtered();
   $('count').textContent = places.length ? `${list.length}곳` : '';
   $('list').innerHTML = !places.length ? (placesFail
     ? '<li class="px-6 py-12 text-center"><p class="text-[16px] font-bold">가게 목록을 못 불러왔어요</p><p class="mt-1 text-[14px] text-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p><button type="button" data-act="reload" class="btn-soft mt-4 h-11 px-5 text-[15px]">다시 불러오기</button></li>'
     : '<li class="flex items-center gap-3.5 px-4 py-3.5"><span class="skel size-12 rounded-2xl"></span><span class="flex-1"><span class="skel block h-4 w-2/5 rounded-md"></span><span class="skel mt-2 block h-3 w-1/4 rounded-md"></span></span></li>'.repeat(5))
-  : list.map(p => {
+  : list.slice(0, listMax).map(p => {
     const goers = goingTo(p.id), n = goers.length, chosen = me && me.placeId === p.id, pt = priceTag(p.id);
     const stack = `<span class="flex shrink-0 -space-x-2.5">${goers.slice(0, 3).map(e => avatar(e.name, 'size-9')).join('')}</span>`;
     const right = chosen ? `<span class="flex shrink-0 flex-col items-end gap-1">${stack}<span class="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">내 선택</span></span>`
@@ -297,7 +307,10 @@ function render() {
         <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-mute">${esc(p.cat)} ${dot} 도보 ${p.walk}분${pt ? ' ' + dot + ' ' + pt : ''}${reviewsOf(p.id).length ? ` ${dot} 한줄평 ${reviewsOf(p.id).length}` : ''}</span>${who}
       </span>${right}
     </button>${favBtn(p, 'mr-1.5')}</li>`;
-  }).join('') || (prefs.fav && !favs.size ? `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('상냥한')}</span><p class="mt-2 text-[16px] font-bold">아직 즐겨찾기한 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">가게 옆의 별을 누르면 여기에 모여요.</p><button type="button" data-act="allplaces" class="btn-soft mt-4 h-11 px-5 text-[15px]">전체 가게 보기</button></li>` : '') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
+  }).join('') || (prefs.fav && !places.some(p => favs.has(p.id)) ? `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('상냥한')}</span><p class="mt-2 text-[16px] font-bold">아직 즐겨찾기한 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">가게 옆의 별을 누르면 여기에 모여요.</p><button type="button" data-act="allplaces" class="btn-soft mt-4 h-11 px-5 text-[15px]">전체 가게 보기</button></li>` : '') || `<li class="px-6 py-10 text-center"><span class="mx-auto block size-24">${Lunch.mascot('깜짝놀란')}</span><p class="mt-2 text-[16px] font-bold">조건에 맞는 가게가 없어요</p><p class="mt-1 text-[14px] text-sub">걷는 시간을 늘리거나 조건을 풀어 보세요.</p><button type="button" data-act="reset" class="btn-soft mt-4 h-11 px-5 text-[15px]">조건 모두 풀기</button></li>`;
+
+  $('listMore').hidden = list.length <= listMax;
+  $('listMore').textContent = `가게 ${Math.min(LIST_STEP, list.length - listMax)}곳 더 보기`;
 
   $('tabCount').textContent = total || '';
   $('todaySub').textContent = total ? `${total}명이 ${gs.length}곳에 모이고 있어요.` : '같은 가게를 고른 동기끼리 한 상에 앉아요.';
@@ -473,7 +486,7 @@ document.addEventListener('click', e => {
   if (act === 'chat') { closeDone(); openChat(); }
   if (act === 'invite') invite();
   if (act === 'reload') loadPlaces().then(refresh).then(render);
-  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: 12, fav: false }); query = ''; $('q').value = ''; $('walk').value = 12; savePrefs(); renderCats(); render(); }
+  if (act === 'reset') { Object.assign(prefs, { cat: '전체', walk: WALK_MAX, fav: false }); query = ''; $('q').value = ''; $('walk').value = WALK_MAX; savePrefs(); renderCats(); render(); }
   if (act === 'say') { $('chatInput').value = b.textContent; $('chatForm').requestSubmit(); }
 });
 $('sheetClose').addEventListener('click', closeSheet);
@@ -566,6 +579,10 @@ $('share').addEventListener('click', () => {
 $('q').addEventListener('input', e => { query = e.target.value; render(); });
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
 $('walk').addEventListener('input', e => { prefs.walk = +e.target.value; savePrefs(); render(); });
+$('listMore').addEventListener('click', () => {
+  const from = listMax; listMax += LIST_STEP; render();
+  $('list').children[from]?.querySelector('[data-open]')?.focus({ preventScroll: true }); // 새로 나온 첫 가게로 이어짐
+});
 $('favChip').addEventListener('click', () => { prefs.fav = !prefs.fav; $('walkChip').setAttribute('aria-expanded', false); savePrefs(); render(); });
 $('walkChip').addEventListener('click', () => { const open = $('walkBox').hidden; $('walkBox').hidden = !open; $('walkChip').setAttribute('aria-expanded', open); });
 
