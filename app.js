@@ -233,6 +233,7 @@ function filtered() {
     && (!q || p.name.toLowerCase().includes(q)));
   const hot = id => goingTo(id).length;
   if (prefs.sort === 'hot') list.sort((a, b) => hot(b.id) - hot(a.id) || a.walk - b.walk);
+  else if (prefs.sort === 'review') list.sort((a, b) => reviewsOf(b.id).length - reviewsOf(a.id).length || a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
   else if (prefs.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   else list.sort((a, b) => a.walk - b.walk || a.name.localeCompare(b.name, 'ko'));
   return list;

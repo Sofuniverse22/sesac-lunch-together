@@ -197,6 +197,14 @@ await step('한줄평에 사진을 올리고, 크게 보고, 고치고, 지울 �
   for (const bad of [Buffer.from('<svg onload=alert(1)>'.repeat(20)).toString('base64'), exif, bytes.toString('base64').repeat(3), 5]) assert.equal((await post(bad)).status, 400);
   await p.context().close();
 });
+await step('한줄평 많은 순으로 볼 수 있고, 수가 같으면 가까운 가게가 먼저 나옴', async () => {
+  const add = (placeId, n) => fetch(`${BASE}/api/board`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: 'sort-check', token: `sort-check-token-000${n}`, action: 'review', placeId, menu: '시험', taste: 'ok' }) });
+  await add('p98', 1); await add('p98', 2); await add('p22', 1); await add('p08', 1);
+  const p = await visit('/?room=sort-check'); await p.selectOption('#sort', 'review');
+  const ids = await p.locator('#list [data-open]').evaluateAll(els => els.slice(0, 4).map(e => e.dataset.open));
+  assert.deepEqual(ids.slice(0, 3), ['p98', 'p08', 'p22']); assert.equal(PLACES.find(x => x.id === ids[3]).walk, 1);
+  await p.reload(); await p.waitForSelector('#list [data-open]'); assert.equal(await p.inputValue('#sort'), 'review'); await p.context().close();
+});
 await step('화면 폭 320~1280에서 옆으로 넘치지 않음', async () => {
   for (const width of [320, 360, 430, 1280]) {
     const p = await visit('/', { name: '깜짝놀란오므라이스', width });
