@@ -41,6 +41,8 @@
   #cats .chip { @apply inline-flex items-center gap-1.5; }
   .chip[aria-pressed="true"] { @apply bg-ink text-white; }
 
+  .photo-pick.busy { @apply pointer-events-none opacity-50; }
+  .newtag { @apply flex-none rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] leading-none font-bold text-brand-dark; }
   .fav { @apply grid size-11 flex-none cursor-pointer place-items-center rounded-full transition active:scale-90; }
   .fav svg { fill: none; stroke: #8b95a1; }
   .fav[aria-pressed="true"] svg { fill: #ffc21f; stroke: #e0a100; }
